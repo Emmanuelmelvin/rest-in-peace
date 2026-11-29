@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -178,8 +179,11 @@ func (h *testHost) get(path string) (int, http.Header, string) {
 	return res.StatusCode, res.Header, string(b)
 }
 
-// waitForLog reads the SSE stream until a line contains want.
-func (h *testHost) waitForLog(id, want string) []LogLine {
+// waitForLog reads the SSE stream until, for each of wants, some line contains
+// it. Lines from different streams (the program's stdout and the host's
+// request log) arrive through different pipes, in no fixed order, so a test
+// that checks lines from both must wait for all of them.
+func (h *testHost) waitForLog(id string, wants ...string) []LogLine {
 	h.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -193,6 +197,7 @@ func (h *testHost) waitForLog(id, want string) []LogLine {
 		h.t.Fatalf("logs Content-Type = %q", ct)
 	}
 	var seen []LogLine
+	missing := append([]string(nil), wants...)
 	sc := bufio.NewScanner(res.Body)
 	for sc.Scan() {
 		data, ok := strings.CutPrefix(sc.Text(), "data: ")
@@ -204,11 +209,12 @@ func (h *testHost) waitForLog(id, want string) []LogLine {
 			h.t.Fatalf("bad event %q: %v", data, err)
 		}
 		seen = append(seen, l)
-		if strings.Contains(l.Text, want) {
+		missing = slices.DeleteFunc(missing, func(w string) bool { return strings.Contains(l.Text, w) })
+		if len(missing) == 0 {
 			return seen
 		}
 	}
-	h.t.Fatalf("log line %q never arrived; saw %+v", want, seen)
+	h.t.Fatalf("log lines %q never arrived; saw %+v", missing, seen)
 	return nil
 }
 
@@ -312,7 +318,7 @@ func TestRunProxiesAndStreamsLogs(t *testing.T) {
 	}
 
 	// A new subscriber gets the replay: READY, PRINT output and request lines.
-	lines := h.waitForLog(out.ID, "GET /print?msg=BOO → 200")
+	lines := h.waitForLog(out.ID, "GET /print?msg=BOO → 200", "PRINTED BOO")
 	var text []string
 	for _, l := range lines {
 		text = append(text, l.Stream+": "+l.Text)
