@@ -26,10 +26,10 @@ It can be used three ways:
 - Classic BASIC keeps working fully, so the Resurrection story stays intact.
 
 ### Non-goals (v1, on the roadmap)
-- Static type checking. v1 checks declared types at runtime and uses them to emit native Go types.
 - MySQL, MongoDB and Redis built-ins. In v1 these are reachable through Go interop.
 - Background jobs and queues, WebSockets, a package registry for `.bas` modules.
-- A Language Server (autocomplete, go-to-definition).
+
+Static type inference and a language server moved out of the non-goals into Requirement 17.
 
 ### Glossary
 - **Program:** all `.bas` files of one project, compiled together into one Go binary.
@@ -269,6 +269,20 @@ It can be used three ways:
 1. Public GitHub repo, MIT license, `/.kiro` at the root and committed.
 2. A deployed playground URL and a deployed Invoicing API URL.
 3. README, a demo video under 3 minutes on YouTube, and a Kiro usage write-up.
+
+## Requirement 17 — Compiler robustness & tooling
+
+**User Story:** As a developer writing RIP BASIC every day, I want the compiler to tell me everything that's wrong at once, never crash, catch type errors before I run, and power my editor, so it feels like a real language and not a demo.
+
+#### Acceptance Criteria
+1. WHEN a program has syntax errors, the compiler SHALL report each one with its file, line and column, at most one per line, and SHALL run the checker on every file that parsed cleanly so semantic errors are reported in the same run.
+2. WHEN a block is missing its closing keyword (`END IF`, `NEXT`, `WEND`, `LOOP`, `END SELECT`, `END FUNCTION`, `END SUB`, `END TRY`, `END TRANSACTION`, `END PARALLEL`), the compiler SHALL report one error at the opening statement and SHALL NOT report follow-on errors for the lines after it.
+3. The compiler SHALL print at most 20 diagnostics per run, followed by `…and N more`.
+4. FOR ANY input bytes, lexing, parsing, checking and code generation SHALL NOT panic. Every failure SHALL be a diagnostic with a position.
+5. The grammar SHALL be documented in EBNF in `docs/grammar.md`, and a test SHALL fail when a keyword the lexer knows is missing from it.
+6. WHEN the type of an expression is known at compile time, generated code SHALL use the native Go type, and an operation the compiler can prove is invalid (for example `"A" - 1`) SHALL be a compile-time `?TYPE MISMATCH ERROR`. Values that cross a dynamic boundary (`req.*`, `SQL` rows, JSON, Go `any`) SHALL keep today's runtime checks.
+7. `rip lsp` SHALL run a Language Server Protocol server over stdio that uses the compiler's own lexer, parser and checker, and SHALL provide diagnostics on change, hover, go-to-definition, document symbols and completion. The diagnostics SHALL match `rip check` for the same file.
+8. WHEN `rip dev` rebuilds after a save, files whose content and imports are unchanged SHALL NOT be lexed, parsed, checked or regenerated again.
 
 ---
 

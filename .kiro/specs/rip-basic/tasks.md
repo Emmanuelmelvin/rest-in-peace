@@ -83,38 +83,38 @@ Stubs in the code are marked `TODO(task X.Y)`, so `grep -rn "TODO(task 1.2)"` fi
 
 ## Phase 4 — CLI & tests (Tue 1 Dec)
 
-- [ ] 4.1 `P0` `rip new`, `rip dev` (watch, rebuild, restart), `rip run`, `rip build` (static binary, cross-compile)
+- [x] 4.1 `P0` `rip new`, `rip dev` (watch, rebuild, restart), `rip run`, `rip build` (static binary, cross-compile)
   - _Requirements: 13_
-- [ ] 4.2 `P0` TEST/EXPECT/REQUEST and `rip test` (SQLite `:memory:`, `.env.test`, non-zero exit on failure)
+- [x] 4.2 `P0` TEST/EXPECT/REQUEST and `rip test` (SQLite `:memory:`, `.env.test`, non-zero exit on failure)
   - _Requirements: 12.1–12.4_
-- [ ] 4.3 `P1` `rip check`; shared-state warning; `SHARED` · **[Kiro: shared-state warning and `SHARED`]**
+- [x] 4.3 `P1` `rip check`; shared-state warning; `SHARED` · **[Kiro: shared-state warning and `SHARED`]**
   - _Requirements: 13, 14.4_
 
 ## Phase 5 — Showcase & playground (Wed 2 – Thu 3 Dec)
 
-- [ ] 5.1 `P0` Invoicing API example, migrations and tests; deploy the binary with Postgres
+- [x] 5.1 `P0` Invoicing API example, migrations and tests; deploy the binary with Postgres
   - `examples/invoicing`
   - _Requirements: 16.2_
-- [ ] 5.2 `P0` Playground: editor, RUN → live URL, SSE logs, request tester
+- [x] 5.2 `P0` Playground: editor, RUN → live URL, SSE logs, request tester
   - `cmd/playground`, `internal/playground`, `playground/web`
   - _Requirements: 15.1, 15.3_
-- [ ] 5.3 `P0` Process isolation, memory and time caps, watchdog, loop guards, interop allowlist, FETCH SSRF guard
+- [x] 5.3 `P0` Process isolation, memory and time caps, watchdog, loop guards, interop allowlist, FETCH SSRF guard
   - _Requirements: 15.4, 15.5, 11.2_
-- [ ] 5.4 `P0` CRT theme and samples · **[Kiro]**
+- [x] 5.4 `P0` CRT theme and samples · **[Kiro]**
   - _Requirements: 15.6, 15.7_
 - [ ] 5.5 `P1` Secrets panel
   - _Requirements: 15.2_
-- [ ] 5.6 `P1` Benchmark (req/s, idle RSS, binary size) and publish the numbers
+- [x] 5.6 `P1` Benchmark (req/s, idle RSS, binary size) and publish the numbers
   - _Requirements: 14.1, 14.2_
 
 ## Phase 6 — Polish & submit (Thu 3 – Fri 4 Dec)
 
-- [ ] 6.1 `P0` README: pitch, quick start, language reference, invoicing walkthrough
-- [ ] 6.2 `P0` Bug bash against the acceptance criteria; golden suite ≥ 80 programs · **[Kiro: acceptance-criteria goldens `bash_*`]**
+- [x] 6.1 `P0` README: pitch, quick start, language reference, invoicing walkthrough
+- [x] 6.2 `P0` Bug bash against the acceptance criteria; golden suite ≥ 80 programs · **[Kiro: acceptance-criteria goldens `bash_*`]**
 - [ ] 6.3 `P0` Kiro usage write-up (`docs/kiro.md`)
 - [ ] 6.4 `P0` Demo video under 3 min on YouTube
 - [ ] 6.5 `P0` Submit on Devpost **before Fri 4 Dec, 11:00 PM WAT**
-- [ ] 6.6 `P1` VS Code / Kiro extension with a TextMate grammar for `.bas` highlighting
+- [x] 6.6 `P1` VS Code / Kiro extension with a TextMate grammar for `.bas` highlighting
 
 ## Phase 7 — Node-style Runtime Standard Library (Tier 1)
 
@@ -127,3 +127,41 @@ Stubs in the code are marked `TODO(task X.Y)`, so `grep -rn "TODO(task 1.2)"` fi
 - [x] 7.4 `P0` Concurrency & timers: `SLEEP(ms)`, `SPAWN Fn(args...)`, `EVERY ms CALL Fn` (stopped on graceful shutdown), `PARALLEL ... END PARALLEL`
   - `rt/concurrency.go`, `internal/compiler/{token,ast,parser,check,codegen}` (+ tests)
 - [x] 7.5 `P0` Compiler wiring, golden tests (`testdata/golden/structured/tier1_*`), and `docs/language.md` documentation for Phase 7 built-ins and concurrency statements
+
+## Phase 8 — Language maturity (Sun 29 Nov – Thu 3 Dec, alongside Phase 6)
+
+These turn RIP from a working transpiler into a language people can keep using. They cover Requirement 17.
+
+Phase 6 wins any clash: 6.4 (video) and 6.5 (Devpost) are protected on Fri 4 Dec. Anything in Phase 8 that isn't green by Thu 3 Dec, 6 PM WAT stays on its branch, and the README lists it as in progress.
+
+Order: 8.2 (Sun 29) → 8.1 (Mon 30) → 8.4 (Tue 1 – Wed 2) → 8.3 (Wed 2 – Thu 3) → 8.5 (Thu 3). Fuzzing is cheap and makes the rest safer, and recovery is what the language server needs.
+
+- [ ] 8.1 `P0` Error recovery beyond the first failing stage
+  - Today the parser already recovers per statement line (at most one error per line), but `internal/compiler/compiler.go` stops before `check.Check` if any file has a parse error, and a missing `END IF`/`NEXT`/`END FUNCTION` can cascade into errors on every later line.
+  - Recover at block boundaries (resync on the matching `END …` or the next `FUNCTION`/`SUB`), run the checker on the files that parsed cleanly, and cap the output (e.g. 20 diagnostics, then `…and N more`).
+  - Done when: a file with one syntax error and one undefined variable reports both; a missing `END IF` produces one error, not dozens. New goldens `testdata/golden/errors/recover_*`.
+  - `internal/compiler/parser`, `internal/compiler/compiler.go`, `internal/compiler/diag`
+  - _Requirements: 17.1–17.3_
+- [ ] 8.2 `P0` Grammar spec and fuzzing
+  - Write the grammar down (EBNF) in a new `docs/grammar.md`, generated from or checked against the parser so the two can't drift. It becomes the reference `language.md` steering points to.
+  - Add native Go fuzz targets: `FuzzLex`, `FuzzParse` and `FuzzCompile` (lex → parse → check → codegen, no `go build`), seeded from `testdata/golden/**/*.bas`. The invariant: no panics, and every failure is a `diag` with a position.
+  - Run a short fuzz pass in CI (`-fuzztime=30s` per target) and commit any crashers to `testdata/fuzz/`.
+  - `internal/compiler/{lexer,parser}/*_fuzz_test.go`, `internal/compiler/compiler_fuzz_test.go`, `.github/workflows/ci.yml`
+  - _Requirements: 17.4, 17.5_
+- [ ] 8.3 `P1` Static type inference
+  - Values are `rt.Value` everywhere except `DIM … AS TYPE`. Infer types for locals, function results and expressions inside a function (literals, arithmetic, typed parameters, known built-in return types), and fall back to `rt.Value` at dynamic boundaries (`req.*`, `SQL(…)` rows, JSON, Go interop with `any`).
+  - Use the inferred types in two places: codegen emits native Go types (`int64`, `float64`, `string`, `bool`, `decimal.Decimal`) where they are known, and the checker reports `?TYPE MISMATCH ERROR` at compile time where it can prove one.
+  - Done when: all goldens still pass unchanged, `bench/` shows a measurable gain on a CPU-bound sample, and new goldens `testdata/golden/errors/typeinfer_*` cover the new compile-time errors.
+  - New `internal/compiler/types` package, `internal/compiler/check`, `internal/compiler/codegen`
+  - _Requirements: 17.6_
+- [ ] 8.4 `P1` Language server (`rip lsp`)
+  - A Language Server Protocol server over stdio that reuses the compiler's lexer, parser and checker, so the editor and `rip check` always agree: diagnostics on change, hover, go-to-definition, document symbols, and completion of in-scope names, built-ins and imported Go package members.
+  - Switch `editors/vscode` from its regex-based `src/analysis.js` to a language client that starts `rip lsp`, keeping the TextMate grammar for highlighting.
+  - Depends on 8.1: the server is only useful if a half-typed file still produces a tree.
+  - New `internal/lsp` package, `internal/cli/lsp.go`, `editors/vscode/src/extension.js`
+  - _Requirements: 17.7_
+- [ ] 8.5 `P1` Incremental compilation for `rip dev`
+  - Every save regenerates all Go files and rebuilds. Measure first (`rip dev` save → READY on `examples/invoicing`), then cache per file: skip lex/parse/check for `.bas` files whose content hash and imports haven't changed, skip regenerating Go for unchanged files, and copy the embedded `rt` once per RIP version rather than once per build.
+  - Done when: an unchanged rebuild does no codegen, and a one-line edit's rebuild time is published next to the cold build time in `docs/benchmarks.md`.
+  - `internal/build`, `internal/compiler/compiler.go`, `internal/cli/watch.go`
+  - _Requirements: 17.8_
