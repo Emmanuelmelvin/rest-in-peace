@@ -19,6 +19,29 @@ jobs:
       - run: go test ./...
       - run: go build ./cmd/rip ./cmd/playground
 
+  # Requirement 17.4: no input crashes the compiler. A crasher is written to
+  # <package>/testdata/fuzz/<Target>/; commit it so go test replays it forever.
+  fuzz:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pkg: ./internal/compiler/lexer, target: FuzzLex }
+          - { pkg: ./internal/compiler/parser, target: FuzzParse }
+          - { pkg: ./internal/compiler, target: FuzzCompile }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ${{ matrix.pkg }} -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime 30s
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crasher-${{ matrix.target }}
+          path: "**/testdata/fuzz/${{ matrix.target }}/"
+
   web:
     runs-on: ubuntu-latest
     defaults:
