@@ -4,7 +4,7 @@ inclusion: always
 
 # RIP BASIC language rules
 
-Use this file whenever you write `.bas` code, examples, docs or compiler features. **Never invent syntax.** If a feature isn't listed here or in `requirements.md`, ask before adding it, then update both files.
+Use this file whenever you write `.bas` code, examples, docs or compiler features. **Never invent syntax.** If a feature isn't listed here or in `requirements.md`, ask before adding it, then update both files. The exact syntax is in [`docs/grammar.md`](../../docs/grammar.md); when you change what the parser accepts, update the grammar in the same change (`TestGrammarDoc` checks that every keyword is in it).
 
 ## Modes
 - **Classic mode:** the first non-comment line starts with a line number. Lines run in number order, a duplicate line number replaces the earlier line, and `:` separates statements. Supports `GOTO`, `GOSUB`, `RETURN`, `ON x GOTO a, b, c`.
