@@ -13,7 +13,7 @@ const checkGo = fs.readFileSync(path.join(__dirname, '../../../internal/compiler
 function goMapKeys(name) {
   const m = new RegExp(`var ${name} = map\\[string\\]\\w+\\{([\\s\\S]*?)\\n\\}`).exec(checkGo);
   assert.ok(m, `map ${name} in check.go`);
-  return [...m[1].matchAll(/"([A-Z]+)":/g)].map((x) => x[1]).sort();
+  return [...m[1].matchAll(/"([A-Z][A-Z0-9]*)":/g)].map((x) => x[1]).sort();
 }
 
 test('built-ins match internal/compiler/check', () => {

@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -422,6 +423,12 @@ func (g *gen) forStmt(o *out, s *ast.ForStmt, sc *scope) {
 	T := v.t.goType()
 	o.w("{")
 	g.dir(o, s.At)
+	for _, b := range []struct {
+		e ast.Expr
+		x gexpr
+	}{{s.From, from}, {s.To, to}, {s.Step, step}} {
+		g.checkValue(b.e, b.x, v.t, "", sc, fmt.Sprintf("the FOR variable %s is AS %s", s.Var, declName(v.t, "")))
+	}
 	o.w("var ", fromV, " ", T, " = ", coerce(from, v.t))
 	g.dir(o, s.At)
 	o.w("var ", toV, " ", T, " = ", coerce(to, v.t))
@@ -509,7 +516,9 @@ func (g *gen) returnStmt(o *out, s *ast.ReturnStmt, sc *scope) {
 	case s.Value == nil:
 		o.w("return ", zeroForDecl(fn.result, fn.resultDecl))
 	default:
-		o.w("return ", coerceDecl(g.expr(s.Value, sc), fn.result, fn.resultDecl))
+		val := g.expr(s.Value, sc)
+		g.checkValue(s.Value, val, fn.result, fn.resultDecl, sc, fmt.Sprintf("%s returns AS %s", fn.decl.Name, declName(fn.result, fn.resultDecl)))
+		o.w("return ", coerceDecl(val, fn.result, fn.resultDecl))
 	}
 }
 
@@ -532,7 +541,9 @@ func (g *gen) simpleStmt(o *out, s ast.Stmt, sc *scope) bool {
 		}
 		g.dir(o, s.At)
 		if s.Value != nil {
-			o.w(v.goName, " = ", coerceDecl(g.expr(s.Value, sc), v.t, v.decl))
+			val := g.expr(s.Value, sc)
+			g.checkValue(s.Value, val, v.t, v.decl, sc, fmt.Sprintf("%s is AS %s", s.Name, declName(v.t, v.decl)))
+			o.w(v.goName, " = ", coerceDecl(val, v.t, v.decl))
 		} else {
 			o.w(v.goName, " = ", zeroFor(v))
 		}
@@ -590,7 +601,9 @@ func (g *gen) assign(o *out, p token.Pos, target, value ast.Expr, sc *scope) {
 			g.errorf(p, diag.Syntax, "%s is a CONST, so it cannot change", t.Name)
 			return
 		}
-		o.w(v.goName, " = ", coerceDecl(g.expr(value, sc), v.t, v.decl))
+		val := g.expr(value, sc)
+		g.checkValue(value, val, v.t, v.decl, sc, fmt.Sprintf("%s is AS %s", t.Name, declName(v.t, v.decl)))
+		o.w(v.goName, " = ", coerceDecl(val, v.t, v.decl))
 	case *ast.MemberExpr:
 		x := g.expr(t.X, sc)
 		val := g.expr(value, sc)

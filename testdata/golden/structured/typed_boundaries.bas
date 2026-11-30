@@ -4,21 +4,26 @@ DIM xs AS ARRAY = [10, 20]
 DIM nothing AS NIL = NIL
 PRINT m.k; " "; xs[1]; " "; nothing = NIL
 
-' Assigning wrong dynamic types raises TYPE MISMATCH.
+' Assigning wrong dynamic types raises TYPE MISMATCH. The wrong values go
+' through untyped variables: a value the compiler can see is wrong is a
+' compile error instead (task 8.3, see errors/typecheck_*).
+wrongArray = [1, 2]
+wrongMap = {"not": "array"}
+wrongText = "nope"
 TRY
-  m = [1, 2]
+  m = wrongArray
 CATCH e
   PRINT "ASSIGN MAP: "; e.kind
 END TRY
 
 TRY
-  xs = {"not": "array"}
+  xs = wrongMap
 CATCH e
   PRINT "ASSIGN ARRAY: "; e.kind
 END TRY
 
 TRY
-  nothing = "nope"
+  nothing = wrongText
 CATCH e
   PRINT "ASSIGN NIL: "; e.kind
 END TRY
@@ -26,14 +31,14 @@ END TRY
 ' Function parameters and return values check AS MAP and AS ARRAY.
 PRINT ReadKey({"name": "Casper"})
 TRY
-  PRINT ReadKey("not a map")
+  PRINT ReadKey(wrongText)
 CATCH e
   PRINT "PARAM MAP: "; e.kind
 END TRY
 
 PRINT FirstItem(["ghost", "bat"])
 TRY
-  PRINT FirstItem({"a": 1})
+  PRINT FirstItem(wrongMap)
 CATCH e
   PRINT "PARAM ARRAY: "; e.kind
 END TRY
@@ -64,6 +69,7 @@ FUNCTION FirstItem(items AS ARRAY)
 END FUNCTION
 
 FUNCTION BadReturn(fail AS BOOLEAN) AS MAP
-  IF fail THEN RETURN [1, 2, 3]
+  wrong = [1, 2, 3]
+  IF fail THEN RETURN wrong
   RETURN {"ok": TRUE}
 END FUNCTION

@@ -1,0 +1,1 @@
+?SYNTAX ERROR IN recover_missing_end_if.bas:4 — this IF never reaches its END IF; add END IF to close it

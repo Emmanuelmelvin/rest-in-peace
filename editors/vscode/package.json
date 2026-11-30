@@ -1,8 +1,8 @@
 {
   "name": "rip-basic",
   "displayName": "RIP BASIC",
-  "description": "Syntax highlighting, completion, hover docs, parameter hints and file icons for RIP BASIC (.bas and .test.bas) files.",
-  "version": "0.3.0",
+  "description": "Errors as you type, go to definition, completion, hover docs, parameter hints and file icons for RIP BASIC (.bas and .test.bas) files, from the rip language server.",
+  "version": "0.4.0",
   "publisher": "rest-in-peace",
   "license": "MIT",
   "repository": {
@@ -11,7 +11,7 @@
     "directory": "editors/vscode"
   },
   "engines": {
-    "vscode": "^1.80.0"
+    "vscode": "^1.82.0"
   },
   "categories": [
     "Programming Languages"
@@ -28,6 +28,9 @@
   ],
   "scripts": {
     "test": "node --test test/"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
   },
   "contributes": {
     "languages": [
@@ -73,6 +76,21 @@
         "scopeName": "source.ripbasic.test",
         "path": "./syntaxes/ripbasic-test.tmLanguage.json"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "RIP BASIC",
+      "properties": {
+        "ripBasic.languageServer.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use the rip language server (rip lsp) for errors as you type, go to definition, completion and hover. When off, or when rip can't be found, the extension falls back to built-in completion and hover for the current file."
+        },
+        "ripBasic.languageServer.path": {
+          "type": "string",
+          "default": "rip",
+          "description": "The rip executable that runs the language server. Leave it as rip to use the one on your PATH."
+        }
+      }
+    }
   }
 }

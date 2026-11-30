@@ -124,6 +124,10 @@ type gen struct {
 	cl     *classicState
 	mods   *basImportState
 	goImps *goImportState
+
+	// kinds records what is known about expressions that compile to a dynamic
+	// rt.Value, such as DECIMAL arithmetic (task 8.3, types.go).
+	kinds map[ast.Expr]kind
 }
 
 // varInfo is a variable, parameter or constant.

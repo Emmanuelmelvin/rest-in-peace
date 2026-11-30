@@ -1,6 +1,6 @@
 # RIP BASIC language reference
 
-This is the reference for RIP BASIC as it is built today. The rules come from [`.kiro/steering/language.md`](../.kiro/steering/language.md) and [`requirements.md`](../.kiro/specs/rip-basic/requirements.md). When this page and the spec disagree, the spec wins, and the page is the bug.
+This is the reference for RIP BASIC as it is built today. The rules come from [`.kiro/steering/language.md`](../.kiro/steering/language.md) and [`requirements.md`](../.kiro/specs/rip-basic/requirements.md). When this page and the spec disagree, the spec wins, and the page is the bug. The formal grammar is in [grammar.md](grammar.md).
 
 Features marked **(coming in this release)** are specified but still being built this week: `TEST`/`EXPECT`/`REQUEST` and `rip test`, `SHARED DIM` and the shared-state warning, `rip dev` watch mode, and the hosted playground. Today, the compiler reports them as `?NOT IMPLEMENTED ERROR`.
 
@@ -274,19 +274,35 @@ IF m.b = NIL THEN PRINT "NO B"
 | `NIL` | `NIL` | dynamic |
 | `ANY` | anything (the default) | dynamic |
 
-Variables are dynamic unless declared. A declared type is checked at runtime: assigning a value of the wrong type raises `?TYPE MISMATCH ERROR`. Declared `INTEGER`, `NUMBER`, `STRING`, `BOOLEAN` and `DECIMAL` variables, parameters and return values compile to native Go types, which is where much of the speed comes from.
+Variables are dynamic unless declared. A declared type is checked whenever a value crosses into it: assigning a value of the wrong type raises `?TYPE MISMATCH ERROR`. Declared `INTEGER`, `NUMBER`, `STRING`, `BOOLEAN` and `DECIMAL` variables, parameters and return values compile to native Go types, which is where much of the speed comes from.
+
+**Mistakes the compiler can see are compile errors.** When the compiler knows a value's type (a literal, a declared variable or parameter, a CONST, a FUNCTION's `AS` result, a built-in's result, or arithmetic on those) and the check or operator is certain to fail, `rip check` reports `?TYPE MISMATCH ERROR` before the program runs, and the editor shows it as you type. Untyped variables, `req.*`, SQL rows, JSON and Go values stay dynamic and are checked when the program runs, so nothing that could work is ever rejected.
 
 ```basic
 DIM total AS INTEGER = 10
 DIM items AS ARRAY = [1, 2, 3]
 DIM price AS DECIMAL = DECIMAL("9.99")
 
+answer = "ten"      ' untyped, so it is checked when the program runs
 TRY
-  total = "ten"
+  total = answer
 CATCH e
   PRINT e.kind        ' TYPE MISMATCH
 END TRY
 ```
+
+The same mistake with a value the compiler can see stops the build (an error on purpose):
+
+```basic
+DIM total AS INTEGER = 10
+total = "ten"
+```
+
+```text
+?TYPE MISMATCH ERROR IN main.bas:2 — TOTAL is AS INTEGER, but this is a STRING — use VAL() to read a number from text
+```
+
+The rules are exactly the runtime's: `+` joins text when either side is a STRING, a whole NUMBER such as `3.0` fits an INTEGER, DECIMAL mixes with INTEGER and NUMBER in `+ - * /` and comparisons (but not in `\`, `MOD` or `^`), and `=` and `<>` compare anything. A test runs the real runtime on every pair of types to keep the two in step.
 
 ### Operators
 
@@ -725,7 +741,6 @@ For explicit concurrency and background jobs:
 - `PARALLEL ... END PARALLEL` runs every statement in the block concurrently, waits for all of them to finish, and re-raises the first error (catchable with `TRY`/`CATCH`).
 
 ```basic
-DIM users, orders
 PARALLEL
   users = FETCH("https://api.example.com/users")
   orders = FETCH("https://api.example.com/orders")
@@ -1014,6 +1029,7 @@ END TEST
 | `rip build [--os X] [--arch Y] [-o file]` | builds one static binary, `dist/<name>` by default |
 | `rip migrate` | applies `migrations/*.sql` |
 | `rip check [file.bas]` | compiles only, and prints errors and warnings |
+| `rip lsp` | runs the language server on stdin and stdout, for editors: errors as you type (the same ones `rip check` prints), hover, go to definition, document outline, completion (including members of imported Go packages) and parameter hints. The VS Code extension in `editors/vscode` starts it for you |
 | `rip version` | prints the version |
 
 - Without a file argument, commands use the project in the current directory: `rip.json`'s `main` (default `main.bas`). With a file, they use that file and its directory.
@@ -1047,6 +1063,14 @@ Every error, from the compiler or the runtime, has the same shape:
 ```
 
 The hint says how to fix the problem. Compile errors stop the build. Warnings don't.
+
+One run reports as much as it can, in line order:
+
+- **Syntax errors don't hide the rest.** The compiler reports at most one syntax error per line, skips the broken statement, and still checks the rest of the file, so a typo on line 3 and an undefined name on line 40 show up together. A name written on a broken line isn't reported as undefined later, because the broken line may have been what defined it.
+- **A missing closer is one error.** A forgotten `END IF`, `NEXT`, `WEND` or `END FUNCTION` is reported once, at the line that opened the block. A `FUNCTION`, `SUB`, `EXPORT` or `TEST` that starts in column 1 closes any block left open above it, so the declarations after it are still parsed normally.
+- **At most 20 diagnostics are printed**, followed by `…and N more`. Fix the first few and run again: the rest are often caused by them.
+
+A lexical error (a character that isn't part of RIP BASIC, an unterminated string) or an import that can't be found still stops the run before checking, because part of the program is missing.
 
 ```basic
 IF 1 = 1

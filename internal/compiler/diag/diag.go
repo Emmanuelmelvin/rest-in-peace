@@ -74,6 +74,24 @@ func (l List) HasErrors() bool {
 	return false
 }
 
+// MaxShown is how many diagnostics one run prints (Requirement 17.3). Past
+// that, the rest are almost always fallout from the first ones.
+const MaxShown = 20
+
+// Lines renders the list for printing: the first MaxShown diagnostics, then
+// "…and N more" if any were left out.
+func (l List) Lines() []string {
+	n := min(len(l), MaxShown)
+	out := make([]string, 0, n+1)
+	for _, d := range l[:n] {
+		out = append(out, d.String())
+	}
+	if more := len(l) - n; more > 0 {
+		out = append(out, fmt.Sprintf("…and %d more", more))
+	}
+	return out
+}
+
 // NotImplemented returns the first not-implemented diagnostic, if any.
 func (l List) NotImplemented() (Diagnostic, bool) {
 	for _, d := range l {

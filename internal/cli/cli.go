@@ -34,6 +34,7 @@ func init() {
 		{"build", "rip build [--os X] [--arch Y] [-o file]", "build one static binary in dist/", runBuild},
 		{"migrate", "rip migrate", "apply migrations/*.sql", runMigrate},
 		{"check", "rip check [file.bas]", "compile only; print errors and warnings", runCheck},
+		{"lsp", "rip lsp", "run the language server for editors (stdio)", runLSP},
 		{"version", "rip version", "print the rip version", runVersion},
 	}
 }
@@ -128,8 +129,8 @@ func compile(entry string, guard bool) (res *compiler.Result, ok bool) {
 		fmt.Fprintln(os.Stderr, err)
 		return nil, false
 	}
-	for _, d := range res.Diagnostics {
-		fmt.Fprintln(os.Stderr, d)
+	for _, line := range res.Diagnostics.Lines() {
+		fmt.Fprintln(os.Stderr, line)
 	}
 	return res, !res.Diagnostics.HasErrors()
 }
@@ -205,4 +206,12 @@ func loadDotEnv(path string) []string {
 func fail(err error) int {
 	fmt.Fprintln(os.Stderr, err)
 	return 1
+}
+
+// version is the module version rip was built from, or "dev".
+func version() string {
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return info.Main.Version
+	}
+	return "dev"
 }

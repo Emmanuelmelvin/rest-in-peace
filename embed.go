@@ -16,3 +16,10 @@ var RuntimeFS embed.FS
 //
 //go:embed go.mod
 var GoMod []byte
+
+// ReferenceJSON is the reference data for built-ins, keywords and types that
+// the editor extension shows. The language server (rip lsp) embeds the same
+// file, so the editor and the server describe the language the same way.
+//
+//go:embed editors/vscode/src/reference.json
+var ReferenceJSON []byte
