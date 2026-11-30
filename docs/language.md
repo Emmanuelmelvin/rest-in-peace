@@ -1014,6 +1014,7 @@ END TEST
 | `rip build [--os X] [--arch Y] [-o file]` | builds one static binary, `dist/<name>` by default |
 | `rip migrate` | applies `migrations/*.sql` |
 | `rip check [file.bas]` | compiles only, and prints errors and warnings |
+| `rip lsp` | runs the language server on stdin and stdout, for editors: errors as you type (the same ones `rip check` prints), hover, go to definition, document outline, completion (including members of imported Go packages) and parameter hints. The VS Code extension in `editors/vscode` starts it for you |
 | `rip version` | prints the version |
 
 - Without a file argument, commands use the project in the current directory: `rip.json`'s `main` (default `main.bas`). With a file, they use that file and its directory.

@@ -967,3 +967,18 @@ func editDistance(a, b string) int {
 	}
 	return prev[lb]
 }
+
+// BuiltinNames returns the name of every built-in function, including the
+// classic-mode request helpers, sorted. Tools such as the language server use
+// it to check that every built-in is documented.
+func BuiltinNames() []string {
+	names := make([]string, 0, len(builtins)+len(classicBuiltins))
+	for n := range builtins {
+		names = append(names, n)
+	}
+	for n := range classicBuiltins {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	return names
+}

@@ -154,9 +154,9 @@ Order: 8.2 (Sun 29) → 8.1 (Mon 30) → 8.4 (Tue 1 – Wed 2) → 8.3 (Wed 2 �
   - Done when: all goldens still pass unchanged, `bench/` shows a measurable gain on a CPU-bound sample, and new goldens `testdata/golden/errors/typeinfer_*` cover the new compile-time errors.
   - New `internal/compiler/types` package, `internal/compiler/check`, `internal/compiler/codegen`
   - _Requirements: 17.6_
-- [ ] 8.4 `P1` Language server (`rip lsp`)
+- [x] 8.4 `P1` Language server (`rip lsp`)
   - A Language Server Protocol server over stdio that reuses the compiler's lexer, parser and checker, so the editor and `rip check` always agree: diagnostics on change, hover, go-to-definition, document symbols, and completion of in-scope names, built-ins and imported Go package members.
-  - Switch `editors/vscode` from its regex-based `src/analysis.js` to a language client that starts `rip lsp`, keeping the TextMate grammar for highlighting.
+  - Switch `editors/vscode` to a language client that starts `rip lsp`, keeping the TextMate grammar for highlighting and the regex-based providers as a fallback when the rip CLI is not installed. Hover and completion docs live in `editors/vscode/src/reference.json`, which `rip lsp` embeds.
   - Depends on 8.1: the server is only useful if a half-typed file still produces a tree.
   - New `internal/lsp` package, `internal/cli/lsp.go`, `editors/vscode/src/extension.js`
   - _Requirements: 17.7_

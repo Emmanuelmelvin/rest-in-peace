@@ -33,6 +33,32 @@ type Result struct {
 // Compile compiles the program whose entry file is entryPath. An error is
 // returned only for I/O problems; BASIC mistakes are in Result.Diagnostics.
 func Compile(entryPath string, opts Options) (*Result, error) {
+	a, err := Analyze(entryPath, opts, nil)
+	if err != nil {
+		return nil, err
+	}
+	return &a.Result, nil
+}
+
+// Analysis is a program compiled exactly as far as Compile goes, plus what
+// tools such as the language server need to explain it.
+type Analysis struct {
+	Result
+
+	// Program holds every file that lexed, including files with syntax
+	// errors (their broken statements are missing).
+	Program *ast.Program
+
+	// Paths maps each file name used in diagnostics and in Program to its
+	// absolute path.
+	Paths map[string]string
+}
+
+// Analyze compiles the program whose entry file is entryPath, like Compile,
+// but reads a file from overlay instead of the disk when overlay has it.
+// Overlay keys are absolute paths. The language server passes the text of the
+// files open in the editor, so unsaved changes are checked (Requirement 17.7).
+func Analyze(entryPath string, opts Options, overlay map[string][]byte) (*Analysis, error) {
 	absEntry, err := filepath.Abs(entryPath)
 	if err != nil {
 		return nil, err
@@ -43,37 +69,44 @@ func Compile(entryPath string, opts Options) (*Result, error) {
 	ld := &loader{
 		entryDir: filepath.Dir(absEntry),
 		state:    map[string]int{},
+		paths:    map[string]string{},
+	}
+	for p, src := range overlay {
+		if ld.overlay == nil {
+			ld.overlay = map[string][]byte{}
+		}
+		ld.overlay[fileKey(p)] = src
 	}
 	if err := ld.load(absEntry, true, token.Pos{}, "", ""); err != nil {
 		return nil, err
 	}
 
-	res := &Result{Diagnostics: ld.diags}
+	prog := &ast.Program{Entry: entryName, Files: ld.files}
+	a := &Analysis{Result: Result{Diagnostics: ld.diags}, Program: prog, Paths: ld.paths}
+	res := &a.Result
 	if ld.incomplete {
 		// A file is missing from the program (it failed to lex, or an import
 		// can't be found), so checking the rest would only report noise about
 		// the names it should have defined.
 		res.Diagnostics = sortDiagnostics(res.Diagnostics)
-		return res, nil
+		return a, nil
 	}
-
-	prog := &ast.Program{Entry: entryName, Files: ld.files}
 
 	// Files with syntax errors are still checked (Requirement 17.1), so one
 	// run reports both the syntax errors and the semantic ones.
 	res.Diagnostics = append(res.Diagnostics, checkRecovered(prog, res.Diagnostics.HasErrors())...)
 	res.Diagnostics = sortDiagnostics(res.Diagnostics)
 	if res.Diagnostics.HasErrors() {
-		return res, nil
+		return a, nil
 	}
 
 	files, ds := codegen.Generate(prog, codegen.Options{Guard: opts.Guard})
-	res.Diagnostics = append(res.Diagnostics, ds...)
+	res.Diagnostics = sortDiagnostics(append(res.Diagnostics, ds...))
 	if ds.HasErrors() {
-		return res, nil
+		return a, nil
 	}
 	res.Files = files
-	return res, nil
+	return a, nil
 }
 
 // loader recursively loads .bas modules in topological dependency order,
@@ -90,13 +123,26 @@ type loader struct {
 	// incomplete is set when a file is missing from the program: it failed
 	// to lex, or an import can't be found or is a cycle.
 	incomplete bool
+
+	overlay map[string][]byte // by fileKey: text to use instead of the disk
+	paths   map[string]string // file name in diagnostics → absolute path
+}
+
+// readFile reads a file from the overlay, or else from the disk.
+func (l *loader) readFile(absPath string) ([]byte, error) {
+	if src, ok := l.overlay[fileKey(absPath)]; ok {
+		return src, nil
+	}
+	return os.ReadFile(absPath)
 }
 
 func (l *loader) load(absPath string, isEntry bool, importAt token.Pos, fromName, rawImport string) error {
 	var src []byte
 	var err error
-	if isEntry {
-		src, err = os.ReadFile(absPath)
+	if overlaid, ok := l.overlay[fileKey(absPath)]; ok {
+		src = overlaid
+	} else if isEntry {
+		src, err = l.readFile(absPath)
 		if err != nil {
 			return err
 		}
@@ -137,6 +183,9 @@ func (l *loader) load(absPath string, isEntry bool, importAt token.Pos, fromName
 		name = displayName(l.entryDir, absPath)
 	}
 	key := fileKey(absPath)
+	if l.paths != nil {
+		l.paths[name] = absPath
+	}
 
 	l.state[key] = 1
 	l.stackKeys = append(l.stackKeys, key)
