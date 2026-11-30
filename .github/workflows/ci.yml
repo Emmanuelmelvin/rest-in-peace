@@ -17,7 +17,28 @@ jobs:
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
       - run: go test ./...
+      # The language server answers from background goroutines (Requirement 17.7).
+      - run: go test -race ./internal/lsp
       - run: go build ./cmd/rip ./cmd/playground
+
+  # The VS Code extension: its unit tests, then the real `rip lsp` over stdio.
+  vscode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: go build -o "$RUNNER_TEMP/rip" ./cmd/rip
+      - run: npm ci
+        working-directory: editors/vscode
+      - run: npm test
+        working-directory: editors/vscode
+      - run: node scripts/lsp-smoke.js "$RUNNER_TEMP/rip"
+        working-directory: editors/vscode
 
   # Requirement 17.4: no input crashes the compiler. A crasher is written to
   # <package>/testdata/fuzz/<Target>/; commit it so go test replays it forever.

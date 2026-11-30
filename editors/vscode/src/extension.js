@@ -1,9 +1,9 @@
 'use strict';
 
-// Completion, hover and signature help for RIP BASIC, without a language
-// server. Built-ins and keywords come from reference.js; names declared in
-// the current file come from analysis.js. A full language server (go-to-
-// definition across files, errors as you type) is a post-v1 roadmap item.
+// Editor support for RIP BASIC. When the rip CLI is installed, everything
+// comes from its language server (client.js). Without it, the providers in
+// this file give completion, hover and signature help from reference.js and
+// a one-file scan in analysis.js, with no errors as you type.
 
 const vscode = require('vscode');
 const ref = require('./reference');
@@ -243,7 +243,20 @@ const signatureProvider = {
   },
 };
 
-function activate(context) {
+/** @type {{ stop(): Promise<void> } | null} */
+let client = null;
+
+async function activate(context) {
+  const output = vscode.window.createOutputChannel('RIP BASIC');
+  context.subscriptions.push(output);
+  try {
+    client = await require('./client').startClient(output);
+  } catch (e) {
+    output.appendLine(`rip lsp failed to start: ${e && e.message ? e.message : e}`);
+    client = null;
+  }
+  if (client) return;
+  output.appendLine('Using built-in completion, hover and parameter hints (no errors as you type).');
   context.subscriptions.push(
     vscode.languages.registerCompletionItemProvider(SELECTOR, completionProvider),
     vscode.languages.registerHoverProvider(SELECTOR, hoverProvider),
@@ -251,6 +264,8 @@ function activate(context) {
   );
 }
 
-function deactivate() {}
+function deactivate() {
+  return client ? client.stop() : undefined;
+}
 
 module.exports = { activate, deactivate, completionProvider, hoverProvider, signatureProvider };
