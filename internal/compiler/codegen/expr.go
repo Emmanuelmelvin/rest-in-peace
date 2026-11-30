@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -210,7 +211,10 @@ func (g *gen) expr(e ast.Expr, sc *scope) gexpr {
 	case *ast.BinaryExpr:
 		x := g.expr(e.X, sc)
 		y := g.expr(e.Y, sc)
-		return g.binary(e.At, e.Op, x, y)
+		g.checkBinary(e, x, y, sc)
+		r := g.binary(e.At, e.Op, x, y)
+		g.noteKind(e, r, binaryKind(e.Op, g.kindOf(e.X, x, sc), g.kindOf(e.Y, y, sc)))
+		return r
 	case nil:
 		g.errorf(token.Pos{}, kindInternal, "missing expression")
 		return bad
@@ -295,7 +299,9 @@ func (g *gen) call(e *ast.CallExpr, sc *scope, asStmt bool) gexpr {
 			if i < len(b.args) {
 				want = b.args[i]
 			}
-			args = append(args, coerce(g.expr(a, sc), want))
+			ax := g.expr(a, sc)
+			g.checkValue(a, ax, want, "", sc, fmt.Sprintf("argument %d of %s must be %s", i+1, name, wanted(want, "")))
+			args = append(args, coerce(ax, want))
 		}
 		return gexpr{b.fn + "(" + strings.Join(args, ", ") + ")", b.t, false}
 	}
@@ -331,16 +337,21 @@ func (g *gen) callUser(e *ast.CallExpr, fn *fnInfo, sc *scope, asStmt bool) gexp
 	top := &scope{}
 	for i, p := range fn.params {
 		var a gexpr
+		var ae ast.Expr
+		asc := sc
 		switch {
 		case i < len(e.Args):
-			a = g.expr(e.Args[i], sc)
+			ae = e.Args[i]
+			a = g.expr(ae, sc)
 		case fn.decl.Params[i].Default != nil:
 			// Defaults are evaluated at the call site, against module-level names.
-			a = g.expr(fn.decl.Params[i].Default, top)
+			ae, asc = fn.decl.Params[i].Default, top
+			a = g.expr(ae, top)
 		default:
 			g.errorf(e.At, diag.Syntax, "%s needs a value for %s (argument %d)", fn.decl.Name, fn.decl.Params[i].Name, i+1)
 			return bad
 		}
+		g.checkValue(ae, a, p.t, p.decl, asc, fmt.Sprintf("argument %d of %s (%s AS %s) must be %s", i+1, fn.decl.Name, fn.decl.Params[i].Name, declName(p.t, p.decl), wanted(p.t, p.decl)))
 		args = append(args, coerceDecl(a, p.t, p.decl))
 	}
 	return gexpr{fn.goName + "(" + strings.Join(args, ", ") + ")", fn.result, false}
@@ -355,6 +366,10 @@ func (g *gen) unary(e *ast.UnaryExpr, sc *scope) gexpr {
 	x := g.expr(e.X, sc)
 	switch e.Op {
 	case token.Minus:
+		g.checkNeg(e, x, sc)
+		if g.kindOf(e.X, x, sc) == kDec {
+			g.noteKind(e, gexpr{t: tAny}, kDec)
+		}
 		if x.t.numeric() {
 			return gexpr{"(-" + x.code + ")", x.t, x.konst}
 		}

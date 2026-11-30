@@ -48,7 +48,10 @@ func TestTryPrograms(t *testing.T) {
 			tryS(7, stmts(pr(8, bin(num(7), token.Backslash, id("n")))), "e", stmts(whereAt(9))),
 			tryS(10, stmts(pr(11, mem(id("nothing"), "x"))), "e", stmts(whereAt(12))),
 			tryS(13, stmts(pr(14, idx(arr(num(1)), num(5)))), "e", stmts(whereAt(15))),
-			tryS(16, stmts(let(17, id("n"), str("x"))), "e", stmts(whereAt(18))),
+			// Untyped, so the mismatch on line 17 happens at run time; a
+			// literal "x" there is a compile error (task 8.3).
+			let(26, id("text"), str("x")),
+			tryS(16, stmts(let(17, id("n"), id("text"))), "e", stmts(whereAt(18))),
 			tryS(19, stmts(pr(20, call("Inner"))), "e", stmts(whereAt(21))),
 			function(30, "Inner", nil, "", ret(31, mem(id("nothing"), "deep"))),
 		), stdout: "DIVISION BY ZERO@5\nDIVISION BY ZERO@8\nNIL ACCESS@11\nBAD SUBSCRIPT@14\nTYPE MISMATCH@17\nNIL ACCESS@31\n"},

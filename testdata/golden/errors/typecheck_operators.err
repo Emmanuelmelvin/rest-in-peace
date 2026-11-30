@@ -1,0 +1,8 @@
+?TYPE MISMATCH ERROR IN typecheck_operators.bas:4 — RATIO is AS NUMBER, but this is a DECIMAL — declare it AS DECIMAL to keep the exact value
+?TYPE MISMATCH ERROR IN typecheck_operators.bas:5 — cannot use - on STRING and INTEGER — use VAL() to read a number from text, or & to join text
+?TYPE MISMATCH ERROR IN typecheck_operators.bas:6 — cannot use MOD on DECIMAL and INTEGER — MOD works on INTEGER and NUMBER only; use ROUND() for DECIMAL money
+?TYPE MISMATCH ERROR IN typecheck_operators.bas:7 — cannot use - on a STRING — use VAL() to read a number from text, or & to join text
+?TYPE MISMATCH ERROR IN typecheck_operators.bas:8 — cannot use + on BOOLEAN and INTEGER
+?TYPE MISMATCH ERROR IN typecheck_operators.bas:9 — cannot compare STRING with INTEGER — use VAL() or STR() so both sides are the same type
+?TYPE MISMATCH ERROR IN typecheck_operators.bas:10 — cannot compare ARRAY with ARRAY
+?TYPE MISMATCH ERROR IN typecheck_operators.bas:11 — cannot use * on NIL and INTEGER

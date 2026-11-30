@@ -1,0 +1,8 @@
+?TYPE MISMATCH ERROR IN typecheck_boundaries.bas:3 — COUNT is AS INTEGER, but this is a STRING — use VAL() to read a number from text
+?TYPE MISMATCH ERROR IN typecheck_boundaries.bas:4 — HALF is AS INTEGER, but this NUMBER isn't whole — use INT() to drop the fraction
+?TYPE MISMATCH ERROR IN typecheck_boundaries.bas:6 — OPTS is AS MAP, but this is NIL — an AS MAP variable always holds a map; use {} for an empty one
+?TYPE MISMATCH ERROR IN typecheck_boundaries.bas:7 — TAGS is AS ARRAY, but this is a MAP
+?TYPE MISMATCH ERROR IN typecheck_boundaries.bas:8 — COUNT is AS INTEGER, but this is a BOOLEAN
+?TYPE MISMATCH ERROR IN typecheck_boundaries.bas:9 — argument 1 of TAX (AMOUNT AS DECIMAL) must be a DECIMAL, but this is a STRING — use DECIMAL("…") to make one from text
+?TYPE MISMATCH ERROR IN typecheck_boundaries.bas:10 — argument 1 of ENV must be a STRING, but this is an INTEGER — use STR() to turn a value into text
+?TYPE MISMATCH ERROR IN typecheck_boundaries.bas:13 — TAX returns AS STRING, but this is a DECIMAL — use STR() to turn a value into text
