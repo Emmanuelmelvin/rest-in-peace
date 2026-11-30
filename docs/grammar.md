@@ -258,5 +258,6 @@ These programs parse, and then a later stage (the parser's own checks, the check
 | Names must be defined; a `FUNCTION` or `SUB` may be called before its declaration | `?UNDEFINED ERROR` |
 | `AS` types must be one of the types listed under `type` | `?UNDEFINED ERROR` |
 | `RESPOND` needs a status from 100 to 599 | `?TYPE MISMATCH ERROR` |
+| A value or operator the compiler can prove has the wrong type, such as `DIM n AS INTEGER = "five"` or `"A" - 1` | `?TYPE MISMATCH ERROR` |
 
 See [section 14 of the language reference](language.md#14-diagnostics-and-warnings) for every diagnostic.

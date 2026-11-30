@@ -134,7 +134,7 @@ These turn RIP from a working transpiler into a language people can keep using. 
 
 Phase 6 wins any clash: 6.4 (video) and 6.5 (Devpost) are protected on Fri 4 Dec. Anything in Phase 8 that isn't green by Thu 3 Dec, 6 PM WAT stays on its branch, and the README lists it as in progress.
 
-Order: 8.2 (Sun 29) → 8.1 (Mon 30) → 8.4 (Tue 1 – Wed 2) → 8.3 (Wed 2 – Thu 3) → 8.5 (Thu 3). Fuzzing is cheap and makes the rest safer, and recovery is what the language server needs.
+Order: 8.2 (Sun 29) → 8.1 (Mon 30) → 8.4 (Tue 1 – Wed 2) → 8.3 (Wed 2) → 8.5 and 8.6 (Thu 3, if time allows). Fuzzing is cheap and makes the rest safer, and recovery is what the language server needs.
 
 - [x] 8.1 `P0` Error recovery beyond the first failing stage
   - Today the parser already recovers per statement line (at most one error per line), but `internal/compiler/compiler.go` stops before `check.Check` if any file has a parse error, and a missing `END IF`/`NEXT`/`END FUNCTION` can cascade into errors on every later line.
@@ -148,12 +148,18 @@ Order: 8.2 (Sun 29) → 8.1 (Mon 30) → 8.4 (Tue 1 – Wed 2) → 8.3 (Wed 2 �
   - Run a short fuzz pass in CI (`-fuzztime=30s` per target) and commit any crashers to `testdata/fuzz/`.
   - `internal/compiler/{lexer,parser}/*_fuzz_test.go`, `internal/compiler/compiler_fuzz_test.go`, `.github/workflows/ci.yml`
   - _Requirements: 17.4, 17.5_
-- [ ] 8.3 `P1` Static type inference
-  - Values are `rt.Value` everywhere except `DIM … AS TYPE`. Infer types for locals, function results and expressions inside a function (literals, arithmetic, typed parameters, known built-in return types), and fall back to `rt.Value` at dynamic boundaries (`req.*`, `SQL(…)` rows, JSON, Go interop with `any`).
-  - Use the inferred types in two places: codegen emits native Go types (`int64`, `float64`, `string`, `bool`, `decimal.Decimal`) where they are known, and the checker reports `?TYPE MISMATCH ERROR` at compile time where it can prove one.
-  - Done when: all goldens still pass unchanged, `bench/` shows a measurable gain on a CPU-bound sample, and new goldens `testdata/golden/errors/typeinfer_*` cover the new compile-time errors.
-  - New `internal/compiler/types` package, `internal/compiler/check`, `internal/compiler/codegen`
+- [x] 8.3 `P1` Compile-time type mismatches
+  - Codegen already infers static types (literals, typed DIMs, CONSTs, typed parameters, FUNCTION results, built-in results, arithmetic on those) to emit native Go types. Wherever it emits a runtime check (`rt.AsStr`, `rt.CheckMap`, …) or an operator helper (`rt.Sub`, `rt.Lt`, …) that is certain to fail on what it knows, it now reports `?TYPE MISMATCH ERROR` instead. DECIMAL arithmetic results and AS MAP / AS ARRAY values and results are tracked too. Untyped and dynamic values keep their runtime checks.
+  - `TestBinaryRulesMatchRuntime`, `TestNegRuleMatchesRuntime` and `TestBoundaryRulesMatchRuntime` run the real `rt` on every pair of kinds: a compile error only when every sample fails (sound), and every always-failing pair reported (complete).
+  - Goldens `errors/typecheck_*` and `structured/typecheck_dynamic_ok`; `typed_boundaries` and `type_mismatch_map` now route their deliberate runtime mismatches through untyped variables.
+  - Not covered: `SHARED DIM` assignments (`codegen/shared.go` is a Kiro file).
+  - `internal/compiler/codegen/types.go`, `expr.go`, `structured.go`
   - _Requirements: 17.6_
+- [ ] 8.6 `P1` Native Go types for inferred locals
+  - Untyped locals stay `rt.Value` even when every assignment has one type. Infer a local's type from all its assignments in a function and, when they agree, declare it as the native Go type, so arithmetic compiles to plain Go operators.
+  - Done when: all goldens pass unchanged and `bench/` shows a measurable gain on a CPU-bound sample.
+  - `internal/compiler/codegen`
+  - _Requirements: 17.9_
 - [x] 8.4 `P1` Language server (`rip lsp`)
   - A Language Server Protocol server over stdio that reuses the compiler's lexer, parser and checker, so the editor and `rip check` always agree: diagnostics on change, hover, go-to-definition, document symbols, and completion of in-scope names, built-ins and imported Go package members.
   - Switch `editors/vscode` to a language client that starts `rip lsp`, keeping the TextMate grammar for highlighting and the regex-based providers as a fallback when the rip CLI is not installed. Hover and completion docs live in `editors/vscode/src/reference.json`, which `rip lsp` embeds.

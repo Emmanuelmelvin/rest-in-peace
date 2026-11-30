@@ -280,9 +280,10 @@ Static type inference and a language server moved out of the non-goals into Requ
 3. The compiler SHALL print at most 20 diagnostics per run, followed by `…and N more`.
 4. FOR ANY input bytes, lexing, parsing, checking and code generation SHALL NOT panic. Every failure SHALL be a diagnostic with a position.
 5. The grammar SHALL be documented in EBNF in `docs/grammar.md`, and a test SHALL fail when a keyword the lexer knows is missing from it.
-6. WHEN the type of an expression is known at compile time, generated code SHALL use the native Go type, and an operation the compiler can prove is invalid (for example `"A" - 1`) SHALL be a compile-time `?TYPE MISMATCH ERROR`. Values that cross a dynamic boundary (`req.*`, `SQL` rows, JSON, Go `any`) SHALL keep today's runtime checks.
+6. WHEN the compiler knows the type of a value and the operation or typed boundary it reaches is certain to fail at runtime (for example `"A" - 1` or `DIM n AS INTEGER = "five"`), it SHALL report a compile-time `?TYPE MISMATCH ERROR`. It SHALL NOT report anything that could succeed at runtime. Values that cross a dynamic boundary (untyped variables, `req.*`, `SQL` rows, JSON, Go `any`) SHALL keep today's runtime checks.
 7. `rip lsp` SHALL run a Language Server Protocol server over stdio that uses the compiler's own lexer, parser and checker, and SHALL provide diagnostics on change, hover, go-to-definition, document symbols and completion. The diagnostics SHALL match `rip check` for the same file.
 8. WHEN `rip dev` rebuilds after a save, files whose content and imports are unchanged SHALL NOT be lexed, parsed, checked or regenerated again.
+9. WHEN every assignment to an untyped local in a function has the same native type, generated code SHALL declare it with that Go type.
 
 ---
 

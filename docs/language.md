@@ -274,19 +274,35 @@ IF m.b = NIL THEN PRINT "NO B"
 | `NIL` | `NIL` | dynamic |
 | `ANY` | anything (the default) | dynamic |
 
-Variables are dynamic unless declared. A declared type is checked at runtime: assigning a value of the wrong type raises `?TYPE MISMATCH ERROR`. Declared `INTEGER`, `NUMBER`, `STRING`, `BOOLEAN` and `DECIMAL` variables, parameters and return values compile to native Go types, which is where much of the speed comes from.
+Variables are dynamic unless declared. A declared type is checked whenever a value crosses into it: assigning a value of the wrong type raises `?TYPE MISMATCH ERROR`. Declared `INTEGER`, `NUMBER`, `STRING`, `BOOLEAN` and `DECIMAL` variables, parameters and return values compile to native Go types, which is where much of the speed comes from.
+
+**Mistakes the compiler can see are compile errors.** When the compiler knows a value's type (a literal, a declared variable or parameter, a CONST, a FUNCTION's `AS` result, a built-in's result, or arithmetic on those) and the check or operator is certain to fail, `rip check` reports `?TYPE MISMATCH ERROR` before the program runs, and the editor shows it as you type. Untyped variables, `req.*`, SQL rows, JSON and Go values stay dynamic and are checked when the program runs, so nothing that could work is ever rejected.
 
 ```basic
 DIM total AS INTEGER = 10
 DIM items AS ARRAY = [1, 2, 3]
 DIM price AS DECIMAL = DECIMAL("9.99")
 
+answer = "ten"      ' untyped, so it is checked when the program runs
 TRY
-  total = "ten"
+  total = answer
 CATCH e
   PRINT e.kind        ' TYPE MISMATCH
 END TRY
 ```
+
+The same mistake with a value the compiler can see stops the build (an error on purpose):
+
+```basic
+DIM total AS INTEGER = 10
+total = "ten"
+```
+
+```text
+?TYPE MISMATCH ERROR IN main.bas:2 — TOTAL is AS INTEGER, but this is a STRING — use VAL() to read a number from text
+```
+
+The rules are exactly the runtime's: `+` joins text when either side is a STRING, a whole NUMBER such as `3.0` fits an INTEGER, DECIMAL mixes with INTEGER and NUMBER in `+ - * /` and comparisons (but not in `\`, `MOD` or `^`), and `=` and `<>` compare anything. A test runs the real runtime on every pair of types to keep the two in step.
 
 ### Operators
 
