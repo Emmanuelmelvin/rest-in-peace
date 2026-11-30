@@ -741,7 +741,6 @@ For explicit concurrency and background jobs:
 - `PARALLEL ... END PARALLEL` runs every statement in the block concurrently, waits for all of them to finish, and re-raises the first error (catchable with `TRY`/`CATCH`).
 
 ```basic
-DIM users, orders
 PARALLEL
   users = FETCH("https://api.example.com/users")
   orders = FETCH("https://api.example.com/orders")
