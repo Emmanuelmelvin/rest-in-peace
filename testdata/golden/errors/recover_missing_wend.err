@@ -1,0 +1,1 @@
+?SYNTAX ERROR IN recover_missing_wend.bas:4 — this WHILE never reaches its WEND; add WEND to close it before the FUNCTION on line 7

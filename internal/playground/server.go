@@ -467,11 +467,7 @@ func newID() string {
 }
 
 func diagStrings(ds diag.List) []string {
-	out := make([]string, 0, len(ds))
-	for _, d := range ds {
-		out = append(out, d.String())
-	}
-	return out
+	return ds.Lines()
 }
 
 func firstError(ds diag.List) string {

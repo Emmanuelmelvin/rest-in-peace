@@ -136,14 +136,14 @@ Phase 6 wins any clash: 6.4 (video) and 6.5 (Devpost) are protected on Fri 4 Dec
 
 Order: 8.2 (Sun 29) → 8.1 (Mon 30) → 8.4 (Tue 1 – Wed 2) → 8.3 (Wed 2 – Thu 3) → 8.5 (Thu 3). Fuzzing is cheap and makes the rest safer, and recovery is what the language server needs.
 
-- [ ] 8.1 `P0` Error recovery beyond the first failing stage
+- [x] 8.1 `P0` Error recovery beyond the first failing stage
   - Today the parser already recovers per statement line (at most one error per line), but `internal/compiler/compiler.go` stops before `check.Check` if any file has a parse error, and a missing `END IF`/`NEXT`/`END FUNCTION` can cascade into errors on every later line.
   - Recover at block boundaries (resync on the matching `END …` or the next `FUNCTION`/`SUB`), run the checker on the files that parsed cleanly, and cap the output (e.g. 20 diagnostics, then `…and N more`).
   - Done when: a file with one syntax error and one undefined variable reports both; a missing `END IF` produces one error, not dozens. New goldens `testdata/golden/errors/recover_*`.
   - `internal/compiler/parser`, `internal/compiler/compiler.go`, `internal/compiler/diag`
   - _Requirements: 17.1–17.3_
-- [ ] 8.2 `P0` Grammar spec and fuzzing
-  - Write the grammar down (EBNF) in a new `docs/grammar.md`, generated from or checked against the parser so the two can't drift. It becomes the reference `language.md` steering points to.
+- [x] 8.2 `P0` Grammar spec and fuzzing
+  - Write the grammar down (EBNF) in a new `docs/grammar.md`, checked by `TestGrammarDoc` (every lexer keyword appears, every rule is defined and used). It is the reference `language.md` steering points to.
   - Add native Go fuzz targets: `FuzzLex`, `FuzzParse` and `FuzzCompile` (lex → parse → check → codegen, no `go build`), seeded from `testdata/golden/**/*.bas`. The invariant: no panics, and every failure is a `diag` with a position.
   - Run a short fuzz pass in CI (`-fuzztime=30s` per target) and commit any crashers to `testdata/fuzz/`.
   - `internal/compiler/{lexer,parser}/*_fuzz_test.go`, `internal/compiler/compiler_fuzz_test.go`, `.github/workflows/ci.yml`

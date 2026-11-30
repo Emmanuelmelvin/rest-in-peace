@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 
 	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/ast"
-	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/check"
 	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/codegen"
 	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/token"
 )
@@ -46,12 +45,14 @@ func CompileTests(entryPath string, testPaths []string, opts Options) (*Result, 
 	}
 
 	res := &Result{Diagnostics: ld.diags}
-	if res.Diagnostics.HasErrors() {
+	if ld.incomplete {
+		res.Diagnostics = sortDiagnostics(res.Diagnostics)
 		return res, nil
 	}
 
 	prog := &ast.Program{Entry: filepath.Base(absEntry), Files: ld.files}
-	res.Diagnostics = append(res.Diagnostics, check.Check(prog)...)
+	res.Diagnostics = append(res.Diagnostics, checkRecovered(prog, res.Diagnostics.HasErrors())...)
+	res.Diagnostics = sortDiagnostics(res.Diagnostics)
 	if res.Diagnostics.HasErrors() {
 		return res, nil
 	}

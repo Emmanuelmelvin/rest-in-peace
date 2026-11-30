@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/ast"
-	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/check"
 	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/codegen"
 	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/diag"
 	"github.com/Emmanuelmelvin/rest-in-peace/internal/compiler/lexer"
@@ -50,13 +49,20 @@ func Compile(entryPath string, opts Options) (*Result, error) {
 	}
 
 	res := &Result{Diagnostics: ld.diags}
-	if res.Diagnostics.HasErrors() {
+	if ld.incomplete {
+		// A file is missing from the program (it failed to lex, or an import
+		// can't be found), so checking the rest would only report noise about
+		// the names it should have defined.
+		res.Diagnostics = sortDiagnostics(res.Diagnostics)
 		return res, nil
 	}
 
 	prog := &ast.Program{Entry: entryName, Files: ld.files}
 
-	res.Diagnostics = append(res.Diagnostics, check.Check(prog)...)
+	// Files with syntax errors are still checked (Requirement 17.1), so one
+	// run reports both the syntax errors and the semantic ones.
+	res.Diagnostics = append(res.Diagnostics, checkRecovered(prog, res.Diagnostics.HasErrors())...)
+	res.Diagnostics = sortDiagnostics(res.Diagnostics)
 	if res.Diagnostics.HasErrors() {
 		return res, nil
 	}
@@ -80,6 +86,10 @@ type loader struct {
 	stackName []string
 	files     []*ast.File
 	diags     diag.List
+
+	// incomplete is set when a file is missing from the program: it failed
+	// to lex, or an import can't be found or is a cycle.
+	incomplete bool
 }
 
 func (l *loader) load(absPath string, isEntry bool, importAt token.Pos, fromName, rawImport string) error {
@@ -99,11 +109,13 @@ func (l *loader) load(absPath string, isEntry bool, importAt token.Pos, fromName
 					if _, err2 := os.Stat(absPath + ".bas"); err2 == nil {
 						l.diags = append(l.diags, diag.Errorf(importAt, diag.Undefined,
 							"cannot find imported file %q; did you mean %q?", rawImport, rawImport+".bas"))
+						l.incomplete = true
 						return nil
 					}
 				}
 				l.diags = append(l.diags, diag.Errorf(importAt, diag.Undefined,
 					"cannot find imported file %q relative to %s", rawImport, fromName))
+				l.incomplete = true
 				return nil
 			}
 			return statErr
@@ -111,6 +123,7 @@ func (l *loader) load(absPath string, isEntry bool, importAt token.Pos, fromName
 		if info.IsDir() {
 			l.diags = append(l.diags, diag.Errorf(importAt, diag.Undefined,
 				"cannot import directory %q; point IMPORT at a .bas file", rawImport))
+			l.incomplete = true
 			return nil
 		}
 		src, err = os.ReadFile(absPath)
@@ -137,14 +150,14 @@ func (l *loader) load(absPath string, isEntry bool, importAt token.Pos, fromName
 	toks, mode, ds := lexer.Lex(name, src)
 	l.diags = append(l.diags, ds...)
 	if ds.HasErrors() {
+		l.incomplete = true
 		return nil
 	}
 
+	// A file with syntax errors is kept: the parser dropped only the broken
+	// statements, and the rest is still worth checking (Requirement 17.1).
 	f, pds := parser.Parse(name, toks, mode)
 	l.diags = append(l.diags, pds...)
-	if pds.HasErrors() {
-		return nil
-	}
 
 	currDir := filepath.Dir(absPath)
 	for _, imp := range f.Imports {
@@ -154,6 +167,7 @@ func (l *loader) load(absPath string, isEntry bool, importAt token.Pos, fromName
 		if strings.TrimSpace(imp.Path) == "" {
 			l.diags = append(l.diags, diag.Errorf(imp.At, diag.Syntax,
 				`IMPORT path cannot be empty; write a relative .bas path like IMPORT "./billing.bas"`))
+			l.incomplete = true
 			continue
 		}
 		slashImp := strings.ReplaceAll(imp.Path, `\`, "/")
@@ -165,6 +179,7 @@ func (l *loader) load(absPath string, isEntry bool, importAt token.Pos, fromName
 			cycle := l.formatCycle(targetKey)
 			l.diags = append(l.diags, diag.Errorf(imp.At, diag.Syntax,
 				"circular IMPORT detected (%s); break the cycle by moving shared code into a third .bas file", cycle))
+			l.incomplete = true
 		case 2:
 			// Already loaded and appended before this file.
 		default:

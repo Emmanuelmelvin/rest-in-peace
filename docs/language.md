@@ -1,6 +1,6 @@
 # RIP BASIC language reference
 
-This is the reference for RIP BASIC as it is built today. The rules come from [`.kiro/steering/language.md`](../.kiro/steering/language.md) and [`requirements.md`](../.kiro/specs/rip-basic/requirements.md). When this page and the spec disagree, the spec wins, and the page is the bug.
+This is the reference for RIP BASIC as it is built today. The rules come from [`.kiro/steering/language.md`](../.kiro/steering/language.md) and [`requirements.md`](../.kiro/specs/rip-basic/requirements.md). When this page and the spec disagree, the spec wins, and the page is the bug. The formal grammar is in [grammar.md](grammar.md).
 
 Features marked **(coming in this release)** are specified but still being built this week: `TEST`/`EXPECT`/`REQUEST` and `rip test`, `SHARED DIM` and the shared-state warning, `rip dev` watch mode, and the hosted playground. Today, the compiler reports them as `?NOT IMPLEMENTED ERROR`.
 
@@ -1047,6 +1047,14 @@ Every error, from the compiler or the runtime, has the same shape:
 ```
 
 The hint says how to fix the problem. Compile errors stop the build. Warnings don't.
+
+One run reports as much as it can, in line order:
+
+- **Syntax errors don't hide the rest.** The compiler reports at most one syntax error per line, skips the broken statement, and still checks the rest of the file, so a typo on line 3 and an undefined name on line 40 show up together. A name written on a broken line isn't reported as undefined later, because the broken line may have been what defined it.
+- **A missing closer is one error.** A forgotten `END IF`, `NEXT`, `WEND` or `END FUNCTION` is reported once, at the line that opened the block. A `FUNCTION`, `SUB`, `EXPORT` or `TEST` that starts in column 1 closes any block left open above it, so the declarations after it are still parsed normally.
+- **At most 20 diagnostics are printed**, followed by `…and N more`. Fix the first few and run again: the rest are often caused by them.
+
+A lexical error (a character that isn't part of RIP BASIC, an unterminated string) or an import that can't be found still stops the run before checking, because part of the program is missing.
 
 ```basic
 IF 1 = 1

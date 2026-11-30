@@ -48,8 +48,8 @@ func runTest(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	for _, d := range res.Diagnostics {
-		fmt.Fprintln(os.Stderr, d)
+	for _, line := range res.Diagnostics.Lines() {
+		fmt.Fprintln(os.Stderr, line)
 	}
 	if res.Diagnostics.HasErrors() {
 		return 1

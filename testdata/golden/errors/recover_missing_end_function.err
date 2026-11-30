@@ -1,0 +1,2 @@
+?SYNTAX ERROR IN recover_missing_end_function.bas:3 — this FUNCTION never reaches its END FUNCTION; add END FUNCTION to close it before the FUNCTION on line 6
+?UNDEFINED ERROR IN recover_missing_end_function.bas:11 — no function named THIRD

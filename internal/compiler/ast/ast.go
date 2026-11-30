@@ -31,6 +31,12 @@ type File struct {
 	Imports []*Import
 	Body    []Stmt  // structured mode: top-level statements and declarations, in order
 	Lines   []*Line // classic mode: lines sorted by number, duplicates replaced
+
+	// Damaged holds the names (upper case) written on statements the parser
+	// had to abandon because of a syntax error. The tree is missing whatever
+	// those statements declared, so a later "X is not defined" about one of
+	// these names is noise, not a real error (Requirement 17.1).
+	Damaged map[string]bool
 }
 
 // Line is one numbered classic-mode line.

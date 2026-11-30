@@ -128,8 +128,8 @@ func compile(entry string, guard bool) (res *compiler.Result, ok bool) {
 		fmt.Fprintln(os.Stderr, err)
 		return nil, false
 	}
-	for _, d := range res.Diagnostics {
-		fmt.Fprintln(os.Stderr, d)
+	for _, line := range res.Diagnostics.Lines() {
+		fmt.Fprintln(os.Stderr, line)
 	}
 	return res, !res.Diagnostics.HasErrors()
 }

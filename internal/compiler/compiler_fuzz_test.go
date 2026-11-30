@@ -34,11 +34,19 @@ func FuzzCompile(f *testing.F) {
 		if ds.HasErrors() {
 			return
 		}
-		file, ds := parser.Parse(name, toks, mode)
-		if ds.HasErrors() || len(file.Imports) > 0 {
+		file, pds := parser.Parse(name, toks, mode)
+		if len(file.Imports) > 0 {
 			return
 		}
 		prog := &ast.Program{Entry: name, Files: []*ast.File{file}}
+		if pds.HasErrors() {
+			// The checker still runs on what parsed (Requirement 17.1). The
+			// compiler hides a checker panic on a partial tree; here it fails.
+			checkPanicked = func(r any) { t.Fatalf("checker panicked on a tree with syntax errors: %v", r) }
+			defer func() { checkPanicked = nil }()
+			requirePositions(t, name, checkRecovered(prog, true))
+			return
+		}
 		ds = check.Check(prog)
 		requirePositions(t, name, ds)
 		if ds.HasErrors() {

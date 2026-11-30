@@ -148,6 +148,40 @@ func (p *parser) skipLine() {
 	}
 }
 
+// abandonLine skips the rest of a statement that failed to parse, and records
+// every name written on it in File.Damaged (Requirement 17.1). The statement
+// may have started on an earlier physical line, if that line ended with ( [ {
+// or , and so continued onto this one.
+func (p *parser) abandonLine() {
+	start := p.i
+	for start > 0 {
+		if p.toks[start-1].Kind == token.Newline && (start < 2 || !continuesLine(p.toks[start-2].Kind)) {
+			break
+		}
+		start--
+	}
+	p.skipLine()
+	for _, t := range p.toks[start:p.i] {
+		if t.Kind != token.Ident {
+			continue
+		}
+		if p.f.Damaged == nil {
+			p.f.Damaged = map[string]bool{}
+		}
+		p.f.Damaged[strings.ToUpper(t.Text)] = true
+	}
+}
+
+// continuesLine reports whether a line ending in a token of kind k carries on
+// to the next physical line (as the lexer decides it).
+func continuesLine(k token.Kind) bool {
+	switch k {
+	case token.LParen, token.LBrack, token.LBrace, token.Comma:
+		return true
+	}
+	return false
+}
+
 func (p *parser) expect(k token.Kind, hint string) token.Token {
 	t := p.tok
 	if t.Kind != k {
@@ -214,7 +248,7 @@ func (p *parser) recoverLine(failed *bool) {
 	if _, ok := r.(bailout); !ok {
 		panic(r)
 	}
-	p.skipLine()
+	p.abandonLine()
 	if failed != nil {
 		*failed = true
 	}
@@ -291,10 +325,36 @@ func (p *parser) stmts(owner token.Kind, add func(ast.Stmt)) bool {
 			p.skipLine()
 			continue
 		}
+		if p.declResyncs() {
+			return false
+		}
 		if s := p.stmtSafe(); s != nil {
 			add(s)
 		}
 	}
+}
+
+// declResyncs reports a FUNCTION, SUB, EXPORT or TEST that starts in column 1
+// while a block is still open. In structured mode that almost always means an
+// earlier block is missing its closer, so every open block ends here, each
+// reports that it is unclosed, and the declaration is parsed at the top level.
+// Without this, one missing WEND would make every later FUNCTION an error too
+// (Requirement 17.2).
+func (p *parser) declResyncs() bool {
+	return len(p.blocks) > 0 && p.atTopDecl()
+}
+
+// atTopDecl reports whether the current token is a FUNCTION, SUB, EXPORT or
+// TEST in column 1 of a structured-mode file.
+func (p *parser) atTopDecl() bool {
+	if p.mode != token.Structured || p.inline > 0 || p.tok.Pos.Col != 1 {
+		return false
+	}
+	switch p.tok.Kind {
+	case token.FUNCTION, token.SUB, token.EXPORT, token.TEST:
+		return true
+	}
+	return false
 }
 
 // skipSeps skips blank lines, classic-mode colons and line numbers. It
@@ -352,6 +412,10 @@ func (p *parser) unclosed(at token.Pos, what, closer string) {
 		p.errorAt(at, "%s inside a single-line IF must reach its %s on the same line", what, closer)
 		return
 	}
+	if p.atTopDecl() {
+		p.errorAt(at, "this %s never reaches its %s; add %s to close it before the %s on line %d", what, closer, closer, p.tok.Kind, p.tok.Pos.Line)
+		return
+	}
 	p.errorAt(at, "this %s never reaches its %s; add %s to close it", what, closer, closer)
 }
 
@@ -380,13 +444,16 @@ func (p *parser) stmtSafe() (s ast.Stmt) {
 				panic(r)
 			}
 			p.inline = inline
-			p.skipLine()
+			p.abandonLine()
 			s = nil
 		}
 	}()
 	s = p.stmt()
 	if c, ok := p.closerHere(); ok && p.isOpen(c.owner) {
 		return s
+	}
+	if p.atTopDecl() {
+		return s // an unclosed block stopped at a declaration; see declResyncs
 	}
 	p.stmtEnd()
 	return s
