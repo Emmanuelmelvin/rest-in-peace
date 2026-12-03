@@ -753,6 +753,205 @@
       ],
       "returns": "NIL",
       "doc": "Pauses for `ms` milliseconds. Stops early if the request is cancelled."
+    },
+    {
+      "name": "SSESTART",
+      "params": [
+        "[options]"
+      ],
+      "returns": "NIL",
+      "doc": "Starts a Server-Sent Events stream. Options: `retry` (ms), `headers` (MAP). `SSESEND` starts one by itself, so this is optional. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "SSESEND",
+      "params": [
+        "data",
+        "[event]",
+        "[id]"
+      ],
+      "returns": "NIL",
+      "doc": "Sends one Server-Sent Event and flushes it, starting the stream on first use. A STRING is sent as-is, anything else as JSON. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "SSEHOLD",
+      "params": [],
+      "returns": "NIL",
+      "doc": "Keeps the SSE stream open, forwarding subscribed topics, until the client disconnects or the server shuts down. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "CONNECTED",
+      "params": [],
+      "returns": "BOOLEAN",
+      "doc": "`TRUE` while the current request's client is still connected. Use it to end a streaming loop: `WHILE CONNECTED() … WEND`. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "SUBSCRIBE",
+      "params": [
+        "topic"
+      ],
+      "returns": "NIL",
+      "doc": "Subscribes the current SSE stream or WebSocket to a topic, so every `PUBLISH` to it arrives here. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "UNSUBSCRIBE",
+      "params": [
+        "topic"
+      ],
+      "returns": "NIL",
+      "doc": "Unsubscribes the current SSE stream or WebSocket from a topic. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "PUBLISH",
+      "params": [
+        "topic",
+        "value",
+        "[event]"
+      ],
+      "returns": "INTEGER",
+      "doc": "Sends `value` to every subscriber of `topic` and returns how many it reached. Works anywhere, including `EVERY` and `SPAWN`. One process only. Structured mode only."
+    },
+    {
+      "name": "SSEEVENTS",
+      "params": [
+        "text"
+      ],
+      "returns": "ARRAY",
+      "doc": "Parses a Server-Sent Events body into an ARRAY of `{\"event\", \"data\", \"id\"}` maps. Only under `rip test`."
+    },
+    {
+      "name": "STREAMREQUEST",
+      "params": [
+        "method",
+        "path",
+        "ms",
+        "[body]",
+        "[headers]"
+      ],
+      "returns": "MAP",
+      "doc": "Like `REQUEST`, but disconnects after `ms` milliseconds and returns what the stream sent so far. Only under `rip test`."
+    },
+    {
+      "name": "STREAMSTART",
+      "params": [
+        "[status]",
+        "[headers]"
+      ],
+      "returns": "NIL",
+      "doc": "Starts a streamed (chunked) response. Default status `200`, Content-Type `text/plain`. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "STREAMWRITE",
+      "params": [
+        "value"
+      ],
+      "returns": "NIL",
+      "doc": "Writes to the streamed response and flushes it: a STRING as-is, anything else as JSON. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "STREAMLINE",
+      "params": [
+        "value"
+      ],
+      "returns": "NIL",
+      "doc": "Writes `value` as one line of JSON (NDJSON) and flushes it. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "FETCHOPEN",
+      "params": [
+        "url",
+        "[options]"
+      ],
+      "returns": "MAP",
+      "doc": "Opens a streamed request to another API (same options and guards as `FETCH`) and returns `{\"status\", \"headers\", \"handle\"}`. Structured mode only."
+    },
+    {
+      "name": "FETCHNEXT",
+      "params": [
+        "handle"
+      ],
+      "returns": "ANY",
+      "doc": "The next item from a `FETCHOPEN` stream (an SSE event MAP, a parsed NDJSON line, or a text line), or `NIL` at the end. Structured mode only."
+    },
+    {
+      "name": "FETCHCLOSE",
+      "params": [
+        "handle"
+      ],
+      "returns": "NIL",
+      "doc": "Closes a `FETCHOPEN` stream early. Streams still open when the request ends are closed automatically. Structured mode only."
+    },
+    {
+      "name": "WSACCEPT",
+      "params": [
+        "[options]"
+      ],
+      "returns": "STRING",
+      "doc": "Upgrades the request to a WebSocket and returns its connection id. Same-origin browsers only, unless `origins` allows more. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "WSRECEIVE",
+      "params": [],
+      "returns": "ANY",
+      "doc": "Waits for the next text message and returns it as a STRING, or `NIL` once the connection has closed. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "WSSEND",
+      "params": [
+        "value",
+        "[connId]"
+      ],
+      "returns": "BOOLEAN",
+      "doc": "Sends one text message (a STRING as-is, anything else as JSON) to the current connection, or to `connId` from anywhere. Structured mode only."
+    },
+    {
+      "name": "WSCLOSE",
+      "params": [
+        "[code]",
+        "[reason]"
+      ],
+      "returns": "NIL",
+      "doc": "Closes the current WebSocket (default code `1000`). Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "WSID",
+      "params": [],
+      "returns": "STRING",
+      "doc": "The current WebSocket connection's id. Only inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "WSCONNECT",
+      "params": [
+        "path",
+        "[headers]"
+      ],
+      "returns": "STRING",
+      "doc": "Opens a WebSocket to the program under test and returns a client id. Only under `rip test`."
+    },
+    {
+      "name": "WSCLIENTSEND",
+      "params": [
+        "client",
+        "value"
+      ],
+      "returns": "NIL",
+      "doc": "Sends a message from a `WSCONNECT` client. Only under `rip test`."
+    },
+    {
+      "name": "WSCLIENTRECEIVE",
+      "params": [
+        "client",
+        "[ms]"
+      ],
+      "returns": "ANY",
+      "doc": "The next message a `WSCONNECT` client received, or `NIL` on close or after `ms` (default 2000). Only under `rip test`."
+    },
+    {
+      "name": "WSCLIENTCLOSE",
+      "params": [
+        "client"
+      ],
+      "returns": "NIL",
+      "doc": "Closes a `WSCONNECT` client. Only under `rip test`."
     }
   ],
   "keywords": [

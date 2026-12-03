@@ -45,6 +45,15 @@ var builtins = map[string]bool{
 	"REGEXMATCH": true, "REGEXREPLACE": true,
 	// Phase 7 — Concurrency (rt/concurrency.go).
 	"SLEEP": true,
+	// Phases 9–11 — Streaming & realtime (design §4.13; codegen/realtime.go
+	// has their signatures and rejects them in classic mode).
+	"SSESTART": true, "SSESEND": true, "SSEHOLD": true, "CONNECTED": true,
+	"SUBSCRIBE": true, "UNSUBSCRIBE": true, "PUBLISH": true,
+	"SSEEVENTS": true, "STREAMREQUEST": true,
+	"STREAMSTART": true, "STREAMWRITE": true, "STREAMLINE": true,
+	"FETCHOPEN": true, "FETCHNEXT": true, "FETCHCLOSE": true,
+	"WSACCEPT": true, "WSRECEIVE": true, "WSSEND": true, "WSCLOSE": true, "WSID": true,
+	"WSCONNECT": true, "WSCLIENTSEND": true, "WSCLIENTRECEIVE": true, "WSCLIENTCLOSE": true,
 }
 
 // classicBuiltins are HTTP request helpers available only in classic mode.

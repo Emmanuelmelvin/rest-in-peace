@@ -101,7 +101,7 @@ So every track writes **unit tests that stand alone**, and goldens that may stay
 
 ## Rules for every track
 1. **Don't edit files you don't own.** If you need a change in someone else's file, write it under "Requests for other tracks" in your final summary.
-2. **Frozen during the wave:** `go.mod`, `go.sum`, `internal/build/**`, `internal/compiler/**` (including `codegen/realtime.go` and `check/realtime.go`), `rt/realtime.go`, `rt/sseparse.go`, `rt/app.go`, `rt/ctx.go`, `rt/value.go`, `rt/fetch.go`, `rt/expect.go`, `rt/middleware.go`, `.kiro/specs/**`, `.kiro/steering/**` (except R's line), `docs/grammar.md`, `docs/kiro.md`. If a signature from 9.0 is wrong, stop and report it. Don't work around it.
+2. **Frozen during the wave:** `go.mod`, `go.sum`, `internal/build/**`, `internal/compiler/**` (including `codegen/realtime.go` and the realtime block in `check/check.go`), `editors/vscode/src/reference.json` (Q only), `rt/realtime.go`, `rt/sseparse.go`, `rt/app.go`, `rt/ctx.go`, `rt/value.go`, `rt/fetch.go`, `rt/expect.go`, `rt/middleware.go`, `.kiro/specs/**`, `.kiro/steering/**` (except R's line), `docs/grammar.md`, `docs/kiro.md`. If a signature from 9.0 is wrong, stop and report it. Don't work around it.
 3. **Follow `.kiro/steering/`**, especially `language.md` and `security.md`. Never invent syntax or built-ins: the 24 built-ins in design §4.13 are the whole surface. Where the spec leaves a choice open, pick the simplest option and list it under "Decisions to confirm".
 4. **Commit to your own branch** in your own worktree. Don't merge, don't push, don't open PRs.
 5. **Before every commit:**
