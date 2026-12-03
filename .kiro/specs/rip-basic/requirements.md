@@ -27,7 +27,10 @@ It can be used three ways:
 
 ### Non-goals (v1, on the roadmap)
 - MySQL, MongoDB and Redis built-ins. In v1 these are reachable through Go interop.
-- Background jobs and queues, WebSockets, a package registry for `.bas` modules.
+- Background jobs and queues, a package registry for `.bas` modules.
+- Realtime across several processes or hosts (a shared pub/sub broker). `PUBLISH`/`SUBSCRIBE` reach the connections of one process only.
+
+WebSockets, Server-Sent Events and streamed HTTP responses moved out of the non-goals into Requirements 18–21.
 
 Static type inference and a language server moved out of the non-goals into Requirement 17.
 
@@ -285,6 +288,95 @@ Static type inference and a language server moved out of the non-goals into Requ
 8. WHEN `rip dev` rebuilds after a save, files whose content and imports are unchanged SHALL NOT be lexed, parsed, checked or regenerated again.
 9. WHEN every assignment to an untyped local in a function has the same native type, generated code SHALL declare it with that Go type.
 
+## Requirement 18 — Server-Sent Events
+
+**User Story:** As a backend developer, I want a route to push a live stream of events to a browser, so that dashboards, notifications and progress bars update without polling.
+
+The SSE, streaming and WebSocket features (Requirements 18–21) add **built-in functions only**. They add no keywords and change no grammar. A stream is an ordinary `ROUTE GET|POST … CALL Fn` handler that calls these built-ins.
+
+#### Acceptance Criteria
+1. `SSESEND(data [, event [, id]])` SHALL start the event stream on its first call and send one event:
+   - Starting the stream writes status `200`, `Content-Type: text/event-stream`, `Cache-Control: no-cache` and `X-Accel-Buffering: no`, plus any headers middleware set (for example `CORS`).
+   - A STRING `data` SHALL be sent as-is, and any other value as JSON. A `data` that contains line breaks SHALL be sent as one `data:` line per line, so it can never end the event early or start a new one.
+   - IF `event` or `id` contains CR or LF, THEN it SHALL raise `?TYPE MISMATCH ERROR`.
+   - Every event SHALL be flushed to the client before `SSESEND` returns.
+2. `SSESTART([options])` MAY start the stream explicitly. `options` is a MAP with optional `"retry"` (milliseconds, sent as the `retry:` field) and `"headers"` (a MAP of extra response headers).
+3. `SSEHOLD()` SHALL keep the stream open, forwarding the topics the connection subscribed to (Requirement 21), and SHALL return when the client disconnects or the server shuts down.
+4. `CONNECTED()` SHALL return `TRUE` while the current request's client is still connected, and `FALSE` once it has gone. It works for SSE, streamed responses and WebSockets. A handler loop like `WHILE CONNECTED() … WEND` SHALL end within one second of the client disconnecting.
+5. WHILE an SSE stream is idle, the runtime SHALL send a `: ping` comment every 15 seconds.
+6. The client's `Last-Event-ID` header SHALL be readable as `req.headers["last-event-id"]`, as for any other header.
+7. The handler returning (by `RETURN`, `END` or reaching its end) SHALL end the stream. A value it returns after the stream started is ignored.
+
+## Requirement 19 — Streamed HTTP responses
+
+**User Story:** As a backend developer, I want to send a large or slow response as it is produced, and to read streamed responses from other APIs, so that exports, long jobs and LLM-style APIs work without buffering everything in memory.
+
+#### Acceptance Criteria
+1. `STREAMSTART([status [, headers]])` SHALL start a streamed response with that status (default `200`) and headers. The response SHALL use chunked transfer encoding (HTTP/1.1) or HTTP/2 data frames. The default `Content-Type` is `text/plain; charset=utf-8`.
+2. `STREAMWRITE(value)` SHALL write a STRING as-is, or any other value as JSON, and flush it before returning. If no stream was started, it SHALL start one with the defaults.
+3. `STREAMLINE(value)` SHALL write `value` as one line of JSON followed by `\n` (NDJSON) and flush it. If no stream was started, it SHALL start one with `Content-Type: application/x-ndjson`.
+4. The SSE built-ins (Requirement 18) and the `STREAM…` built-ins SHALL NOT be mixed in one response. Doing so SHALL raise `?HTTP ERROR` with a hint.
+5. Outbound streams:
+   - `FETCHOPEN(url [, options])` SHALL send a request like `FETCH` (the same options, SSRF guard and redirect checks) and return, once the response headers arrive, a MAP `{"status", "headers", "handle"}`.
+   - `FETCHNEXT(handle)` SHALL return the next item, and `NIL` at the end of the stream:
+     - for a `text/event-stream` response, a MAP `{"event", "data", "id"}`;
+     - for `application/x-ndjson` or `application/jsonl`, the next line parsed as JSON;
+     - otherwise, the next line as a STRING.
+   - `FETCHCLOSE(handle)` SHALL close the stream early. Streams still open when the request ends SHALL be closed automatically.
+   - One item SHALL be capped at 1 MB. A longer item SHALL raise `?HTTP ERROR`.
+
+## Requirement 20 — WebSockets
+
+**User Story:** As a backend developer, I want two-way realtime connections, so that I can build chat, collaboration and live games in BASIC.
+
+#### Acceptance Criteria
+1. `WSACCEPT([options])` SHALL upgrade the current request to a WebSocket and return the connection's id (a STRING).
+   - IF the request is not a WebSocket upgrade, THEN it SHALL respond `426 {"error": "EXPECTED A WEBSOCKET UPGRADE"}` and end the handler.
+   - Middleware runs before the handler, so `APIKEY`, `BEARERJWT` and a `RESPOND 401` before `WSACCEPT` all work as on any route.
+   - `options` is a MAP with optional `"origins"` (an ARRAY of allowed origin patterns, like `"https://*.example.com"`) and `"protocols"` (an ARRAY of subprotocols).
+   - By default, a browser request (one with an `Origin` header) SHALL be accepted only from the same host. A cross-origin request that `"origins"` doesn't allow SHALL get `403 {"error": "ORIGIN NOT ALLOWED"}`.
+2. `WSRECEIVE()` SHALL block until the next text message arrives and return it as a STRING. It SHALL return `NIL` once the connection has closed.
+3. `WSSEND(value [, connId])` SHALL send a STRING as-is, or any other value as JSON, as one text message.
+   - Without `connId`, it sends to the current connection.
+   - With `connId`, it MAY be called from any handler, `EVERY`, `SPAWN` or `PARALLEL` block. It SHALL return `TRUE` when the message was queued, or `FALSE` if the connection is unknown or closed.
+   - Sends to one connection SHALL never interleave, whichever goroutines call `WSSEND`.
+4. `WSCLOSE([code [, reason]])` SHALL close the current connection (default `1000`). `WSID()` SHALL return the current connection's id.
+5. A message larger than the cap (default 64 KB, set by `RIP_WS_MAX_MESSAGE_BYTES`) SHALL close the connection with `1009`. A binary message SHALL close it with `1003`.
+6. The runtime SHALL ping every connection every 30 seconds, and SHALL close a connection that doesn't answer within 30 seconds.
+7. The handler returning SHALL close the connection with `1000`. An error after `WSACCEPT` SHALL be logged with the request id, and SHALL close the connection with `1011` and no error details.
+
+## Requirement 21 — Realtime topics, limits and lifecycle
+
+**User Story:** As a backend developer, I want one way to push a message to everyone listening, with sane limits and clean shutdown, so that realtime features are safe to run in production and in the playground.
+
+#### Acceptance Criteria
+1. Topics:
+   - `SUBSCRIBE(topic)` SHALL subscribe the current SSE stream or WebSocket to a topic, and `UNSUBSCRIBE(topic)` SHALL unsubscribe it. On an SSE route, `SUBSCRIBE` starts the stream if it has not started.
+   - `PUBLISH(topic, value [, event])` SHALL deliver `value` to every subscriber and return how many it reached. An SSE subscriber gets an event named `event` (default `"message"`), and a WebSocket subscriber gets a text message (STRING as-is, other values as JSON). `PUBLISH` MAY be called from anywhere, including top-level code, `EVERY` and `SPAWN`.
+   - Each connection SHALL have a bounded send queue (256 messages). A subscriber whose queue is full SHALL be disconnected (WebSocket close `1008`), with a `WARN` log line, and SHALL NOT slow down `PUBLISH` for anyone else.
+2. Limits:
+   - At most `RIP_MAX_STREAMS` (default 1000) SSE streams, streamed responses and WebSockets SHALL be open at once per process. A request over the limit SHALL get `503 {"error": "TOO MANY OPEN STREAMS"}`.
+   - The request body cap (Requirement 7.9) still applies to the request that opens a stream.
+3. Response rules:
+   - `RESPOND` before a stream starts SHALL work as usual, so a handler can reject a request before streaming.
+   - `RESPOND` after a stream started SHALL raise `?HTTP ERROR`, which is logged, and the stream is closed.
+   - An error after an SSE stream started SHALL send `event: error` with `{"error": "INTERNAL ERROR", "requestId": …}` and close the stream. An error after a streamed response started SHALL end the response early.
+   - `REQUESTLOG` SHALL log a stream when it ends, with its final status and duration.
+4. These built-ins SHALL be compile errors in classic mode (classic handlers run one at a time, so a long-lived stream would block the program). Calling the per-request ones outside a ROUTE handler SHALL raise `?HTTP ERROR` with a hint, as `RESPOND` does.
+5. Graceful shutdown (Requirement 14.5): on SIGTERM, the server SHALL stop accepting new streams, end every SSE stream and streamed response, and close every WebSocket with `1001`. Handlers blocked in `SSEHOLD()` or `WSRECEIVE()` SHALL return, so shutdown finishes within the shutdown timeout.
+6. Playground:
+   - A stream SHALL be allowed to stay open up to 60 seconds instead of the 5-second request limit, and the loop guard SHALL use that deadline while the stream is open.
+   - A program SHALL have at most 5 streams open at once.
+   - The host proxy SHALL pass streams through without buffering and SHALL pass WebSocket upgrades through.
+   - The log panel SHALL show when each stream opens and closes, with its message count and duration.
+   - The request tester SHALL show SSE events as they arrive and SHALL offer a WebSocket console.
+7. `rip test`:
+   - `REQUEST` on a streamed route SHALL return after the handler ends, with the full body.
+   - `STREAMREQUEST(method, path, ms [, body [, headers]])` SHALL behave like `REQUEST`, but SHALL disconnect after `ms` milliseconds and return what was received.
+   - `SSEEVENTS(text)` SHALL parse an SSE body into an ARRAY of `{"event", "data", "id"}` maps.
+   - `WSCONNECT(path [, headers])` SHALL open a WebSocket to the program under test and return a client id. `WSCLIENTSEND(client, value)`, `WSCLIENTRECEIVE(client [, ms])` (`NIL` on close or timeout, default 2000 ms) and `WSCLIENTCLOSE(client)` SHALL drive it.
+   - These test built-ins SHALL raise `?HTTP ERROR` outside `rip test`.
+
 ---
 
 ## Decisions to confirm
@@ -303,3 +395,8 @@ These were not settled in the original spec. The proposed defaults are used in `
 | What status and body does a too-large request body return, and how is the cap configured? | `413 {"error": "BODY IS TOO LARGE"}`, configured via `RIP_MAX_BODY_BYTES` (default 1 MB) |
 | Does an `HTTPERROR` with no details include a `"details"` key? | No — omit `"details"` and return `{"error": message}` |
 | What does a known path with an unmatched HTTP method return? | `404 {"error": "ROUTE NOT FOUND IN THIS REALM"}` |
+| Realtime: built-in functions only, or new `ROUTE SSE` / `ROUTE WS` forms? | Built-in functions only. No grammar change, so the parser, `docs/grammar.md` and the LSP grammar stay frozen while 20 tracks build in parallel. `ROUTE WS "/x" CALL Fn` sugar can come later. |
+| Which WebSocket library? | `github.com/coder/websocket`: pure Go, no dependencies, handles HTTP/2 and close codes. Pinned in `go.mod` and `internal/build/deps.go` by task 9.0. |
+| How many processes can share `PUBLISH`/`SUBSCRIBE`? | One. Topics live in process memory. Several instances need a broker (Redis, NATS) through Go interop. |
+| How does a WebSocket receive binary messages? | It doesn't in v1: a binary message closes the connection with `1003`. |
+| How long can a stream stay open in the playground, and how many at once? | 60 seconds, at most 5 per program |
