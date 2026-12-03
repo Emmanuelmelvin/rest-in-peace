@@ -79,3 +79,33 @@ Because Track U owns only `testdata/golden/*/bash_*` and `docs/bugbash.md`, comp
 
 - **Location:** `rt/app.go:186-189`
 - **Observed:** When no custom `/_health` route is registered, `App.Handler()` responds `200 {"status": "ALIVE"}` before dispatching through `a.mux` and global `USE` middleware. Verified by `http/bash_14_health_middleware.bas`. This is desirable for unauthenticated container/load-balancer health checks.
+
+---
+
+## Realtime acceptance goldens (Task 11.10, Requirements 18–21)
+
+Track T of the realtime wave. All files are `testdata/golden/*/rtbash_*`. They are written against the spec and turn green as tracks 9.1–11.2 merge. Until then the `.test.bas` cases fail on `?INTERNAL ERROR — … is not built yet`. Nothing here has been compiled or run (the authoring sandbox had no Go 1.26 and no module access), so expect to fix small syntax or output slips at the first run.
+
+| Golden | Criteria |
+|---|---|
+| `structured/rtbash_sse_cors.test` | 18.1 (headers, JSON data, event and id), 21.3 (`CORS` + SSE) |
+| `structured/rtbash_sse_framing.test` | 18.1 (line breaks, CR/LF in `event`/`id`), 18.6, 18.7 |
+| `structured/rtbash_sse_respond.test` | 21.3 (`RESPOND` before and after a stream), 18.7 |
+| `structured/rtbash_sse_error_event.test` | 21.3 (`event: error`, no details) |
+| `structured/rtbash_sse_lifecycle.test` | 18.2, 18.3, 18.4, 21.1 (`SUBSCRIBE` starts the stream) |
+| `structured/rtbash_stream_rules.test` | 19.1, 19.2, 19.3, 19.4, 21.3 |
+| `structured/rtbash_stream_transaction.test` | `TRANSACTION` inside an SSE stream and a streamed response, commit and rollback |
+| `structured/rtbash_publish_every.test` | 21.1 (`PUBLISH` from `EVERY`, default and custom event name, return count) |
+| `structured/rtbash_ws_bearerjwt.test` | 20.1 (`BEARERJWT` before `WSACCEPT`, 401 and 426), 20.3 |
+| `structured/rtbash_ws_lifecycle.test` | 20.1–20.4, 20.7, 21.1 (`PUBLISH` to a WebSocket) |
+| `http/rtbash_ws_origin` | 20.1 (426, `ORIGIN NOT ALLOWED`) |
+| `errors/rtbash_classic_realtime` | 21.4 (compile error in classic mode) |
+| `errors/rtbash_outside_handler` | 21.4 (`?HTTP ERROR` outside a ROUTE handler) |
+
+### Not covered by a golden
+
+- **18.5, 20.6** (15 s SSE ping, 30 s WebSocket ping): too slow for a golden; belong in `rt` unit tests.
+- **20.5, 21.2** (message cap, `RIP_MAX_STREAMS`): both limits are read from the environment when `rt.NewApp()` runs, before top-level BASIC code, so `os.Setenv` in a golden cannot change them (see item 3 above). They need an env hook in the golden runner.
+- **21.1** (full-queue subscriber disconnected), **21.3** (`REQUESTLOG` line for a stream), **21.5** (SIGTERM shutdown), **21.6** (playground): need a slow client, log capture, a signal, or the playground host.
+- **20.5** binary message `1003`: `WSCLIENTSEND` sends text only.
+- `.http` bodies must be JSON (`checkScriptLayout`), so no SSE body can be asserted there. SSE and streamed bodies are checked through `REQUEST`, `STREAMREQUEST` and `SSEEVENTS` in `.test.bas` cases instead.
