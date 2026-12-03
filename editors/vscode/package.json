@@ -77,6 +77,12 @@
         "path": "./syntaxes/ripbasic-test.tmLanguage.json"
       }
     ],
+    "snippets": [
+      {
+        "language": "ripbasic",
+        "path": "./snippets/realtime.json"
+      }
+    ],
     "configuration": {
       "title": "RIP BASIC",
       "properties": {
