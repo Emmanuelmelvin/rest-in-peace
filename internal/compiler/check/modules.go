@@ -618,7 +618,11 @@ func (m *modChecker) walkStmt(s ast.Stmt) {
 			prev := m.curScope
 			catchScope := newScope(prev)
 			if st.CatchVar != "" {
-				catchScope.define(&symbol{name: strings.ToUpper(st.CatchVar), kind: symVar, pos: st.At, declared: true})
+				name := strings.ToUpper(st.CatchVar)
+				if imp := m.imported[name]; imp != nil && (imp.decl.kind == symFunc || imp.decl.kind == symSub) {
+					m.errorf(st.At, diag.Syntax, "CATCH cannot store the error in %s because it is an imported %s (from %s); pick another name", name, kindWord(imp.decl.kind), imp.fromFile.Name)
+				}
+				catchScope.define(&symbol{name: name, kind: symVar, pos: st.At, declared: true})
 			}
 			m.curScope = catchScope
 			for _, b := range st.Catch {

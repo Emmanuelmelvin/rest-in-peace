@@ -530,6 +530,11 @@ func (c *checker) checkStmt(s ast.Stmt) {
 			prev := c.curScope
 			catchScope := newScope(prev)
 			if st.CatchVar != "" {
+				// CATCH assigns the error like a LET, so it cannot reuse a
+				// FUNCTION or SUB name any more than an assignment can.
+				if sym := prev.lookup(st.CatchVar); sym != nil && (sym.kind == symFunc || sym.kind == symSub) {
+					c.errorf(st.At, diag.Syntax, "CATCH cannot store the error in %s because it is a %s; pick another name", st.CatchVar, kindWord(sym.kind))
+				}
 				catchScope.define(&symbol{name: st.CatchVar, kind: symVar, pos: st.At, declared: true})
 			}
 			c.curScope = catchScope
