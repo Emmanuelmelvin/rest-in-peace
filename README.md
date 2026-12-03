@@ -123,9 +123,23 @@ PASS  REFUSES A NAMELESS SOUL
 
 You need [Go 1.26+](https://go.dev/dl/) to compile. The binaries you build need nothing.
 
-```sh
-go install github.com/Emmanuelmelvin/rest-in-peace/cmd/rip@latest
+Install `rip` with one line:
 
+```sh
+# macOS and Linux
+curl -fsSL https://raw.githubusercontent.com/Emmanuelmelvin/rest-in-peace/main/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/Emmanuelmelvin/rest-in-peace/main/install.ps1 | iex
+```
+
+Or with Go: `go install github.com/Emmanuelmelvin/rest-in-peace/cmd/rip@latest`. Prebuilt binaries with checksums are on the [releases page](https://github.com/Emmanuelmelvin/rest-in-peace/releases). Full instructions are on the [install page](https://emmanuelmelvin.github.io/rest-in-peace/guide/install).
+
+Then:
+
+```sh
 rip new shop && cd shop
 rip dev                       # READY. listening on :8080, rebuilds when you save
 curl localhost:8080/hello     # {"message":"HELLO WORLD"}

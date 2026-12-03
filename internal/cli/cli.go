@@ -63,11 +63,7 @@ func usage(w io.Writer) {
 }
 
 func runVersion(args []string) int {
-	v := "dev"
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
-		v = info.Main.Version
-	}
-	fmt.Printf("rip %s (%s/%s)\n", v, runtime.GOOS, runtime.GOARCH)
+	fmt.Printf("rip %s (%s/%s)\n", version(), runtime.GOOS, runtime.GOARCH)
 	return 0
 }
 
@@ -208,8 +204,18 @@ func fail(err error) int {
 	return 1
 }
 
-// version is the module version rip was built from, or "dev".
+// buildVersion is set at link time by release builds (.goreleaser.yaml:
+// -X github.com/Emmanuelmelvin/rest-in-peace/internal/cli.buildVersion=v1.2.3).
+// A binary built from a checkout otherwise reports "(devel)" or a
+// pseudo-version, so the release tag is stamped in explicitly.
+var buildVersion string
+
+// version is the release version rip was built as, the module version from
+// `go install …@version`, or "dev".
 func version() string {
+	if buildVersion != "" {
+		return buildVersion
+	}
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
 		return info.Main.Version
 	}
