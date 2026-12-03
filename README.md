@@ -16,7 +16,8 @@
   <a href="#-everything-a-backend-needs">Features</a> ·
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-benchmarks">Benchmarks</a> ·
-  <a href="docs/language.md">Language reference</a>
+  <a href="docs/language.md">Language reference</a> ·
+  <a href="https://emmanuelmelvin.github.io/rest-in-peace/"><strong>Docs site</strong></a>
 </p>
 
 ---

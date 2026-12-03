@@ -1,0 +1,16 @@
+{
+  "name": "rip-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "node .vitepress/gen-reference.mjs",
+    "predev": "npm run gen",
+    "dev": "vitepress dev",
+    "prebuild": "npm run gen",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.3"
+  }
+}

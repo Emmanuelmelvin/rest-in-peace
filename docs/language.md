@@ -2,9 +2,7 @@
 
 This is the reference for RIP BASIC as it is built today. The rules come from [`.kiro/steering/language.md`](../.kiro/steering/language.md) and [`requirements.md`](../.kiro/specs/rip-basic/requirements.md). When this page and the spec disagree, the spec wins, and the page is the bug. The formal grammar is in [grammar.md](grammar.md).
 
-Features marked **(coming in this release)** are specified but still being built this week: `TEST`/`EXPECT`/`REQUEST` and `rip test`, `SHARED DIM` and the shared-state warning, `rip dev` watch mode, and the hosted playground. Today, the compiler reports them as `?NOT IMPLEMENTED ERROR`.
-
-Every example on this page passes `rip check`, except the ones marked as coming in this release and the ones that show an error or warning on purpose.
+Every example on this page passes `rip check`, except the ones that show an error or warning on purpose.
 
 ## Contents
 
@@ -540,7 +538,7 @@ How values cross the boundary:
 
 Each request runs on its own goroutine, so a slow Go call blocks only its own request. BASIC code never manages concurrency.
 
-In the hosted playground (coming in this release), `IMPORT … FROM GO` is limited to an allowlist such as `github.com/google/uuid` and `github.com/shopspring/decimal`.
+In the [playground](#the-playground), `IMPORT … FROM GO` is limited to an allowlist such as `github.com/google/uuid` and `github.com/shopspring/decimal`.
 
 ---
 
@@ -976,13 +974,13 @@ END TRY
 
 A non-2xx status is not an error; check `r.status`. A network failure or timeout raises a catchable error with `e.kind = "HTTP"`, which becomes a `500` if it escapes a handler. Responses are read up to 1 MB.
 
-In the hosted playground (coming in this release), `FETCH` also blocks private, loopback, link-local and cloud-metadata addresses, including after DNS resolution and redirects.
+In the [playground](#the-playground), `FETCH` also blocks private, loopback, link-local and cloud-metadata addresses, including after DNS resolution and redirects.
 
 ---
 
 ## 12. Testing
 
-**(coming in this release)** Tests are written in BASIC, in `*.test.bas` files under `tests/`.
+Tests are written in BASIC, in `*.test.bas` files under `tests/`.
 
 - `TEST "name" … END TEST` declares a test.
 - `EXPECT condition [, "message"]` fails the test with its BASIC source location if the condition is false: `?EXPECT FAILED ERROR IN file:line`.
@@ -1025,8 +1023,8 @@ END TEST
 |---|---|
 | `rip new <name>` | scaffolds a project: `main.bas`, `rip.json`, `migrations/`, `tests/`, `.env.example`, `Dockerfile`, `.gitignore` and `.kiro/steering` |
 | `rip run [file.bas]` | compiles and runs once |
-| `rip dev [file.bas]` | compiles and runs; **(coming in this release)** watches files, rebuilds and restarts on change, and keeps the last good build running when a build fails. Today it runs once, like `rip run` |
-| `rip test` | runs `tests/*.test.bas` **(coming in this release)** |
+| `rip dev [file.bas]` | compiles and runs, then watches files, rebuilds and restarts on change, and keeps the last good build running when a build fails |
+| `rip test` | runs `tests/*.test.bas` against SQLite `:memory:`, or `TEST_DATABASE_URL` when it is set |
 | `rip build [--os X] [--arch Y] [-o file]` | builds one static binary, `dist/<name>` by default |
 | `rip migrate` | applies `migrations/*.sql` |
 | `rip check [file.bas]` | compiles only, and prints errors and warnings |
@@ -1047,11 +1045,11 @@ Environment variables the runtime reads:
 | `RIP_MAX_BODY_BYTES` | the request body cap (default 1 MB) |
 | `RIP_ENV` | `production` stops `rip` from loading `.env` |
 | `DATABASE_URL` | the database for `rip migrate` |
-| `TEST_DATABASE_URL` | the database for `rip test` (coming in this release) |
+| `TEST_DATABASE_URL` | the database for `rip test` |
 
 ### The playground
 
-**(coming in this release)** The hosted playground runs the same compiler in the browser's backend: write BASIC, click RUN, and get a live URL at `/p/<programId>/`, with a live log panel and a request tester. Each program runs as its own process with a 128 MB memory cap, a 5-second limit per request and compiled-in loop guards. A request that runs too long gets `508 {"error": "TRAPPED IN AN ETERNAL GOTO LOOP"}`. Programs expire after 7 days; production use is via the CLI.
+The playground (`cmd/playground`) runs the same compiler behind a web editor: write BASIC, click RUN, and get a live URL at `/p/<programId>/`, with a live log panel and a request tester. Each program runs as its own process with a 128 MB memory cap, a 5-second limit per request and compiled-in loop guards. A request that runs too long gets `508 {"error": "TRAPPED IN AN ETERNAL GOTO LOOP"}`. Programs expire after 7 days; production use is via the CLI. There is no public instance yet: run your own with `docker build -f deploy/playground.Dockerfile -t rip-playground .`
 
 ---
 
@@ -1118,7 +1116,7 @@ And at runtime:
 | `GO` | an error returned by a Go package |
 | `DATABASE` | a failed connection, query or transaction |
 | `ETERNAL LOOP` | playground loop guard or 5-second request limit exceeded (`508`; cannot be caught by `CATCH`) |
-| `EXPECT FAILED` | a failed `EXPECT` (coming in this release) |
+| `EXPECT FAILED` | a failed `EXPECT` |
 | `INTERNAL` | a bug in `rip` itself, or the server can't start (for example, the port is taken) |
 | `NOT IMPLEMENTED` | a specified feature that isn't built yet |
 
@@ -1127,7 +1125,7 @@ And at runtime:
 | Warning | When |
 |---|---|
 | `?INJECTION RISK WARNING` | a SQL string is built with `&` or `+` from request data; see [the injection warning](#the-injection-warning) |
-| `?SHARED STATE WARNING` | a handler changes a module-level variable not declared `SHARED` (coming in this release) |
+| `?SHARED STATE WARNING` | a handler changes a module-level variable not declared `SHARED` |
 
 Generated Go carries `//line` directives, so every runtime error, including a Go panic deep inside a library call, is reported at the BASIC line that caused it.
 
