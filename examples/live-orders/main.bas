@@ -19,10 +19,8 @@ FUNCTION ShowPage(req)
 END FUNCTION
 
 FUNCTION CreateOrder(req)
+  ' req.body is {} when there is no body, so a missing body is a missing item.
   LET b = req.body
-  IF b = NIL THEN
-    THROW HTTPERROR(400, "JSON BODY REQUIRED")
-  END IF
   IF b.item = NIL OR LEN(TRIM(STR(b.item))) = 0 THEN
     THROW HTTPERROR(422, "ITEM IS REQUIRED")
   END IF
