@@ -214,6 +214,9 @@ func SSEStart(c *Ctx, opts ...Value) Value {
 		}
 		if v, ok := m.Get("retry"); ok && v != nil {
 			n, isInt := v.(int64)
+			if f, isNum := v.(float64); isNum && f == float64(int64(f)) {
+				n, isInt = int64(f), true
+			}
 			if !isInt || n < 0 {
 				panic(Errorf(KindTypeMismatch, `SSESTART "retry" must be a non-negative INTEGER of milliseconds, got %s`, ToString(v)))
 			}
