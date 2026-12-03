@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("FUNCTION A()\nTRY\nCATCH A\nFINALLY\nrAn=\"\"END TRY\nRETURN{\"0000\":rAn}END FUNCTION")
