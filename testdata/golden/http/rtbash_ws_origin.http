@@ -1,0 +1,27 @@
+### A plain GET is not a WebSocket upgrade
+GET /ws/same
+=> 426
+
+{"error": "EXPECTED A WEBSOCKET UPGRADE"}
+
+### A cross-origin upgrade is refused by the default same-host rule
+GET /ws/same
+Origin: https://evil.example
+Connection: Upgrade
+Upgrade: websocket
+Sec-WebSocket-Version: 13
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+=> 403
+
+{"error": "ORIGIN NOT ALLOWED"}
+
+### An origin outside the "origins" list is refused
+GET /ws/listed
+Origin: https://evil.example
+Connection: Upgrade
+Upgrade: websocket
+Sec-WebSocket-Version: 13
+Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
+=> 403
+
+{"error": "ORIGIN NOT ALLOWED"}
