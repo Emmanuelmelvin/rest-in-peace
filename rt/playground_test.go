@@ -180,3 +180,90 @@ func TestFetchCapsResponseAt1MB(t *testing.T) {
 		t.Fatalf("body length = %d, want %d (1 MB cap)", len(s), fetchMaxBody)
 	}
 }
+
+// Requirement 21.6: in the playground a program may hold 5 streams at once,
+// and a stream may stay open 60 s instead of the 5 s request limit.
+
+func TestPlaygroundStreamLimit(t *testing.T) {
+	t.Setenv("RIP_PLAYGROUND", "")
+	if n := playgroundStreamLimit(); n != 0 {
+		t.Errorf("outside the playground: %d, want 0", n)
+	}
+	t.Setenv("RIP_PLAYGROUND", "1")
+	if n := playgroundStreamLimit(); n != 5 {
+		t.Errorf("in the playground: %d, want 5", n)
+	}
+}
+
+func TestPlaygroundStreamDeadlineOutsidePlayground(t *testing.T) {
+	t.Setenv("RIP_PLAYGROUND", "")
+	var deadline time.Time
+	serveOnce(t, httptest.NewRequest("GET", "/s", nil), func(c *Ctx, req Value) Value {
+		s := c.beginStream("TEST", streamChunked, 200, nil)
+		deadline = c.deadline
+		if _, ok := s.Context().Deadline(); ok {
+			t.Error("the stream has a deadline outside the playground")
+		}
+		return nil
+	})
+	if !deadline.IsZero() {
+		t.Errorf("deadline set outside the playground: %v", deadline)
+	}
+}
+
+func TestPlaygroundStreamDeadlineReplacesRequestDeadline(t *testing.T) {
+	t.Setenv("RIP_PLAYGROUND", "1")
+	var before, after time.Time
+	serveOnce(t, httptest.NewRequest("GET", "/s", nil), func(c *Ctx, req Value) Value {
+		before = c.deadline
+		c.beginStream("TEST", streamChunked, 200, nil)
+		after = c.deadline
+		return nil
+	})
+	if d := time.Until(before); d <= 0 || d > PlaygroundRequestTimeout {
+		t.Fatalf("request deadline %v from now, want within %v", d, PlaygroundRequestTimeout)
+	}
+	if d := time.Until(after); d <= PlaygroundRequestTimeout || d > PlaygroundStreamTimeout {
+		t.Errorf("stream deadline %v from now, want above %v and within %v", d, PlaygroundRequestTimeout, PlaygroundStreamTimeout)
+	}
+}
+
+func TestPlaygroundStreamDeadlineAppliesToGuard(t *testing.T) {
+	t.Setenv("RIP_PLAYGROUND", "1")
+	serveOnce(t, httptest.NewRequest("GET", "/s", nil), func(c *Ctx, req Value) Value {
+		c.SetDeadline(time.Now().Add(-time.Second)) // the 5 s limit has passed
+		c.beginStream("TEST", streamChunked, 200, nil)
+		defer func() {
+			if r := recover(); r != nil {
+				t.Errorf("Guard trapped a stream inside its 60 s: %v", r)
+			}
+		}()
+		for range 4096 {
+			c.Guard()
+		}
+		return nil
+	})
+}
+
+func TestPlaygroundStreamEndsAtTheStreamLimit(t *testing.T) {
+	t.Setenv("RIP_PLAYGROUND", "1")
+	old := playgroundStreamTimeout
+	playgroundStreamTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { playgroundStreamTimeout = old })
+
+	start := time.Now()
+	var ended time.Duration
+	serveOnce(t, httptest.NewRequest("GET", "/s", nil), func(c *Ctx, req Value) Value {
+		s := c.beginStream("TEST", streamChunked, 200, nil)
+		select {
+		case <-s.Context().Done():
+			ended = time.Since(start)
+		case <-time.After(5 * time.Second):
+			t.Error("the stream outlived its limit")
+		}
+		return nil
+	})
+	if ended < 50*time.Millisecond {
+		t.Errorf("the stream ended after %v, before its limit", ended)
+	}
+}
