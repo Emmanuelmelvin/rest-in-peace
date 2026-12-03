@@ -51,6 +51,11 @@ func streamTestApp() *App {
 	a.Route("POST", "/echo", func(c *Ctx, req Value) Value {
 		return MapOf("got", Get(req, "body"), "k", Get(Get(req, "headers"), "x-api-key"))
 	})
+	a.Route("GET", "/lines", func(c *Ctx, req Value) Value {
+		s := c.beginStream("STREAMLINE", streamChunked, 200, MapOf("Content-Type", "application/x-ndjson"))
+		_ = s.Write([]byte("{\"n\":1}\n"))
+		return nil
+	})
 	a.Route("GET", "/plain", func(c *Ctx, req Value) Value { return MapOf("ok", true) })
 	return a
 }
@@ -151,5 +156,22 @@ func TestStreamTestStreamRequestHandlerPanics(t *testing.T) {
 	r := AsMap(DoStreamRequest(c, "GET", "/abort", int64(1000)))
 	if got := Get(r, "body"); got != "partial" {
 		t.Errorf("body = %#v, want what arrived before the stream was cut off", got)
+	}
+}
+
+func TestStreamTestStreamRequestKeepsNDJSONAsText(t *testing.T) {
+	streamTestMode(t)
+	c := NewCtx(context.Background())
+	c.app = streamTestApp()
+	// One NDJSON line is valid JSON, but a stream body stays a STRING so a
+	// test can SPLIT it into lines whatever their number.
+	r := AsMap(DoStreamRequest(c, "GET", "/lines", float64(500)))
+	if got, ok := Get(r, "body").(string); !ok || got != "{\"n\":1}\n" {
+		t.Errorf("body = %#v", Get(r, "body"))
+	}
+	// An ordinary JSON route is still parsed, like REQUEST.
+	r = AsMap(DoStreamRequest(c, "GET", "/plain", 1.5))
+	if got := ToString(Get(r, "body")); got != `{"ok":true}` {
+		t.Errorf("plain body = %s", got)
 	}
 }
