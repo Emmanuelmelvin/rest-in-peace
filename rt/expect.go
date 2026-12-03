@@ -237,6 +237,12 @@ func cleanupTestDBs() {
 // a failure's error goes to stderr in the classic form, ?KIND ERROR IN
 // file:line — message, and never as a Go stack trace (Requirement 12.2).
 func runTests(top *Ctx, stdout, stderr io.Writer) int {
+	logMu.Lock()
+	prevLog := logOutput
+	logOutput = io.Discard
+	logMu.Unlock()
+	defer SetLogOutput(prevLog)
+
 	testState.mu.Lock()
 	tests := append([]testCase(nil), testState.tests...)
 	testState.mu.Unlock()

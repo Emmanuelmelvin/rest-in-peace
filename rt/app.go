@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -61,6 +62,10 @@ type App struct {
 
 	shutdownMu sync.Mutex
 	onShutdown []func()
+
+	// streamsClosed is set once shutdown starts closing streams, so a
+	// handler that starts one after that gets a 503 (Requirement 21.2).
+	streamsClosed atomic.Bool
 }
 
 // NewApp creates the app for a program whose entry file is entry (e.g. "main.bas").

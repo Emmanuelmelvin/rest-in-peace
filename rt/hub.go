@@ -131,7 +131,14 @@ func Unsubscribe(c *Ctx, topic string) Value {
 func Publish(c *Ctx, topic string, v Value, rest ...Value) int64 {
 	event := "message"
 	if len(rest) > 0 && rest[0] != nil {
-		event = ToString(rest[0])
+		s, ok := rest[0].(string)
+		if !ok {
+			panic(Errorf(KindTypeMismatch, "PUBLISH: event must be a STRING, got %s", TypeName(rest[0])))
+		}
+		if strings.ContainsAny(s, "\r\n") {
+			panic(Errorf(KindTypeMismatch, "PUBLISH: event cannot contain a line break; it would let a value start a fake event"))
+		}
+		event = s
 	}
 	var reached int64
 	for _, sub := range topicHub.snapshot(topic) {
@@ -214,6 +221,7 @@ func registerConn(c *Ctx, s *stream) (unregister func()) {
 // App.serveOn calls it as soon as shutdown starts, before srv.Shutdown
 // (Requirement 21.5).
 func (a *App) closeStreams() {
+	a.streamsClosed.Store(true)
 	openStreams.mu.Lock()
 	var mine []*stream
 	for s, owner := range openStreams.m {

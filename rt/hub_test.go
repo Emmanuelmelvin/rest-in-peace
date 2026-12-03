@@ -63,7 +63,7 @@ func serveHub(t *testing.T, h Handler) (*App, *httptest.ResponseRecorder) {
 func TestHubPublishReachesSubscribers(t *testing.T) {
 	a, b := &fakeSub{}, &fakeSub{}
 	var wg sync.WaitGroup
-	ready := make(chan struct{})
+	ready, release := make(chan struct{}, 2), make(chan struct{})
 	for _, f := range []*fakeSub{a, b} {
 		wg.Add(1)
 		go func() {
@@ -72,7 +72,7 @@ func TestHubPublishReachesSubscribers(t *testing.T) {
 				startFake(c, f)
 				Subscribe(c, "news")
 				ready <- struct{}{}
-				<-ready
+				<-release
 				return nil
 			})
 		}()
@@ -89,7 +89,7 @@ func TestHubPublishReachesSubscribers(t *testing.T) {
 	if n := Publish(nil, "news", "again", "tick"); n != 2 {
 		t.Errorf("PUBLISH with a nil Ctx = %d, want 2", n)
 	}
-	close(ready)
+	close(release)
 	wg.Wait()
 	if a.got[0] != "news=hi" || a.events[0] != "message" || a.events[1] != "tick" {
 		t.Errorf("got %v events %v", a.got, a.events)

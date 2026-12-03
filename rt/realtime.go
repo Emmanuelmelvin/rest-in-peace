@@ -230,6 +230,9 @@ func (c *Ctx) currentStream() *stream {
 // are open (Requirement 21.2).
 func (c *Ctx) beginStream(name string, kind streamKind, status int, headers *Map) *stream {
 	c.requireHandler(name)
+	if c.app != nil && c.app.streamsClosed.Load() {
+		RespondNow(c, http.StatusServiceUnavailable, MapOf("error", "SERVER SHUTTING DOWN"))
+	}
 	if s := c.stream; s != nil {
 		if s.kind != kind {
 			panic(Errorf(KindHTTP, "%s cannot be used here: this response is already a %s stream, and one response streams one way only", name, s.kind))
