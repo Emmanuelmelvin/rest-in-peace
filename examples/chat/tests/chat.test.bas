@@ -10,7 +10,7 @@ FUNCTION Join(room, token)
   RETURN WSCONNECT("/ws/" & room & "?ticket=" & GetTicket(token))
 END FUNCTION
 
-FUNCTION Next(client)
+FUNCTION NextMessage(client)
   LET raw = WSCLIENTRECEIVE(client, 2000)
   EXPECT raw <> NIL, "EXPECTED A MESSAGE BUT NOTHING ARRIVED"
   RETURN JSONPARSE(raw)
@@ -35,7 +35,7 @@ END TEST
 TEST "A TICKET WORKS ONCE"
   LET t = GetTicket(ENV("ALICE_TOKEN"))
   LET first = WSCONNECT("/ws/lobby?ticket=" & t)
-  EXPECT Next(first).type = "history"
+  EXPECT NextMessage(first).type = "history"
   WSCLIENTCLOSE(first)
   LET r = REQUEST("GET", "/ws/lobby?ticket=" & t)
   EXPECT r.status = 401
@@ -43,10 +43,10 @@ END TEST
 
 TEST "JOINING SENDS HISTORY AND ANNOUNCES THE USER"
   LET a = Join("lobby", ENV("ALICE_TOKEN"))
-  LET h = Next(a)
+  LET h = NextMessage(a)
   EXPECT h.type = "history"
   EXPECT LEN(h.messages) = 0
-  LET j = Next(a)
+  LET j = NextMessage(a)
   EXPECT j.type = "join"
   EXPECT j.user = "alice"
   WSCLIENTCLOSE(a)
@@ -55,18 +55,18 @@ END TEST
 TEST "MESSAGES REACH EVERYONE IN THE ROOM"
   LET a = Join("crypt", ENV("ALICE_TOKEN"))
   LET b = Join("crypt", ENV("BOB_TOKEN"))
-  LET skip = Next(a)
-  skip = Next(a)
-  skip = Next(b)
-  skip = Next(b)
+  LET skip = NextMessage(a)
+  skip = NextMessage(a)
+  skip = NextMessage(b)
+  skip = NextMessage(b)
   ' alice also sees bob arrive
-  LET bobJoined = Next(a)
+  LET bobJoined = NextMessage(a)
   EXPECT bobJoined.type = "join"
   EXPECT bobJoined.user = "bob"
 
   WSCLIENTSEND(a, "hello from beyond")
-  LET atA = Next(a)
-  LET atB = Next(b)
+  LET atA = NextMessage(a)
+  LET atB = NextMessage(b)
   EXPECT atA.type = "message"
   EXPECT atA.user = "alice"
   EXPECT atA.text = "hello from beyond"
@@ -79,12 +79,12 @@ END TEST
 TEST "ROOMS ARE ISOLATED"
   LET a = Join("attic", ENV("ALICE_TOKEN"))
   LET b = Join("cellar", ENV("BOB_TOKEN"))
-  LET skip = Next(a)
-  skip = Next(a)
-  skip = Next(b)
-  skip = Next(b)
+  LET skip = NextMessage(a)
+  skip = NextMessage(a)
+  skip = NextMessage(b)
+  skip = NextMessage(b)
   WSCLIENTSEND(a, "anyone down there?")
-  EXPECT Next(a).text = "anyone down there?"
+  EXPECT NextMessage(a).text = "anyone down there?"
   EXPECT WSCLIENTRECEIVE(b, 300) = NIL
   WSCLIENTCLOSE(a)
   WSCLIENTCLOSE(b)
@@ -92,27 +92,27 @@ END TEST
 
 TEST "BLANK MESSAGES ARE IGNORED AND LONG ONES ARE CUT AT MAX_LINE"
   LET a = Join("study", ENV("ALICE_TOKEN"))
-  LET skip = Next(a)
-  skip = Next(a)
+  LET skip = NextMessage(a)
+  skip = NextMessage(a)
   WSCLIENTSEND(a, "   ")
   WSCLIENTSEND(a, "abcdefghijklmnopqrstuvwxyz")
-  LET m = Next(a)
+  LET m = NextMessage(a)
   EXPECT m.text = "abcdefghijklmnopqrst"
   WSCLIENTCLOSE(a)
 END TEST
 
 TEST "HISTORY IS KEPT AND REPLAYED OLDEST FIRST"
   LET a = Join("vault", ENV("ALICE_TOKEN"))
-  LET skip = Next(a)
-  skip = Next(a)
+  LET skip = NextMessage(a)
+  skip = NextMessage(a)
   WSCLIENTSEND(a, "first")
-  skip = Next(a)
+  skip = NextMessage(a)
   WSCLIENTSEND(a, "second")
-  skip = Next(a)
+  skip = NextMessage(a)
   WSCLIENTCLOSE(a)
 
   LET b = Join("vault", ENV("BOB_TOKEN"))
-  LET h = Next(b)
+  LET h = NextMessage(b)
   EXPECT h.type = "history"
   EXPECT LEN(h.messages) = 2
   EXPECT h.messages[0].line = "first"
@@ -128,13 +128,13 @@ END TEST
 TEST "LEAVING IS ANNOUNCED"
   LET a = Join("tomb", ENV("ALICE_TOKEN"))
   LET b = Join("tomb", ENV("BOB_TOKEN"))
-  LET skip = Next(a)
-  skip = Next(a)
-  skip = Next(a)
-  skip = Next(b)
-  skip = Next(b)
+  LET skip = NextMessage(a)
+  skip = NextMessage(a)
+  skip = NextMessage(a)
+  skip = NextMessage(b)
+  skip = NextMessage(b)
   WSCLIENTCLOSE(b)
-  LET left = Next(a)
+  LET left = NextMessage(a)
   EXPECT left.type = "leave"
   EXPECT left.user = "bob"
   WSCLIENTCLOSE(a)
