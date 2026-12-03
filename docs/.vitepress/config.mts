@@ -1,8 +1,33 @@
 import { defineConfig } from 'vitepress'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { execSync } from 'node:child_process'
 
 const repo = 'https://github.com/Emmanuelmelvin/rest-in-peace'
+
+// The newest release tag reachable from what's being built, for the version
+// menu in the nav. The docs workflow fetches tags and rebuilds when a release
+// is published, so this follows releases without anyone editing it.
+const latestRelease = (() => {
+  try {
+    return execSync('git describe --tags --abbrev=0 --match "v*"', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
+  } catch {
+    return '' // no tags yet, or not a git checkout
+  }
+})()
+
+const releasesNav = latestRelease
+  ? {
+      text: latestRelease,
+      items: [
+        { text: 'Release notes', link: `${repo}/releases/tag/${latestRelease}` },
+        { text: 'All releases', link: `${repo}/releases` },
+        { text: 'Install or update', link: '/guide/install' }
+      ]
+    }
+  : { text: 'Releases', link: `${repo}/releases` }
 
 // Highlight ```basic blocks with the same TextMate grammar the VS Code
 // extension ships, so the site and the editor colour code the same way.
@@ -76,7 +101,8 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/install', activeMatch: '/guide/' },
       { text: 'Reference', link: '/language', activeMatch: '^/(language|grammar|reference/)' },
       { text: 'Examples', link: '/guide/examples' },
-      { text: 'Benchmarks', link: '/benchmarks' }
+      { text: 'Benchmarks', link: '/benchmarks' },
+      releasesNav
     ],
 
     sidebar: [
@@ -95,6 +121,7 @@ export default defineConfig({
           { text: 'Examples', link: '/guide/examples' },
           { text: 'Shipping a binary', link: '/guide/deploy' },
           { text: 'The playground', link: '/guide/playground' },
+          { text: 'Streaming and realtime', link: '/realtime' },
           { text: 'How it works', link: '/guide/how-it-works' }
         ]
       },
@@ -110,7 +137,10 @@ export default defineConfig({
       },
       {
         text: 'More',
-        items: [{ text: 'Benchmarks', link: '/benchmarks' }]
+        items: [
+          { text: 'Benchmarks', link: '/benchmarks' },
+          { text: 'Releases', link: `${repo}/releases` }
+        ]
       }
     ],
 
