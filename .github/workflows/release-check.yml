@@ -1,0 +1,112 @@
+name: release-check
+
+# On pull requests that touch the release setup, build a snapshot release
+# with GoReleaser (nothing is published) and install it with install.sh and
+# install.ps1 on Linux, macOS and Windows, the way users will.
+on:
+  pull_request:
+    paths:
+      - .goreleaser.yaml
+      - install.sh
+      - install.ps1
+      - cmd/rip/**
+      - internal/cli/**
+      - go.mod
+      - go.sum
+      - .github/workflows/release.yml
+      - .github/workflows/release-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: List the archives
+        run: ls -la dist && cat dist/checksums.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshot
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+
+  install-sh:
+    needs: snapshot
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapshot
+          path: release
+      - name: Serve the snapshot
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory release >/dev/null 2>&1 &
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8000/checksums.txt >/dev/null && break; sleep 0.5; done
+      - name: install.sh
+        env:
+          RIP_BASE_URL: http://127.0.0.1:8000
+          RIP_INSTALL_DIR: ${{ runner.temp }}/rip-bin
+        run: sh install.sh
+      - name: rip runs
+        run: |
+          "$RUNNER_TEMP/rip-bin/rip" version
+          "$RUNNER_TEMP/rip-bin/rip" help >/dev/null
+      - name: A tampered checksum is refused
+        env:
+          RIP_BASE_URL: http://127.0.0.1:8000/bad
+          RIP_INSTALL_DIR: ${{ runner.temp }}/rip-bad
+        run: |
+          mkdir -p release/bad
+          cp release/*.tar.gz release/bad/
+          for f in release/bad/*.tar.gz; do echo "0000000000000000000000000000000000000000000000000000000000000000  $(basename "$f")"; done > release/bad/checksums.txt
+          if sh install.sh; then echo "install.sh accepted a bad checksum"; exit 1; fi
+          test ! -e "$RIP_INSTALL_DIR/rip"
+
+  install-ps1:
+    needs: snapshot
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapshot
+          path: release
+      - name: install.ps1 under Windows PowerShell 5.1
+        shell: powershell
+        env:
+          RIP_INSTALL_DIR: ${{ runner.temp }}\rip-bin
+          RIP_NO_MODIFY_PATH: "1"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $server = Start-Process python -ArgumentList '-m', 'http.server', '8000', '--bind', '127.0.0.1', '--directory', 'release' -PassThru -WindowStyle Hidden
+          for ($i = 0; $i -lt 20; $i++) {
+            try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/checksums.txt | Out-Null; break } catch { Start-Sleep -Milliseconds 500 }
+          }
+          $env:RIP_BASE_URL = 'http://127.0.0.1:8000'
+          # The way users run it: irm ... | iex
+          Invoke-Expression (Get-Content -Raw .\install.ps1)
+          & "$env:RIP_INSTALL_DIR\rip.exe" version
+          if ($LASTEXITCODE -ne 0) { throw "rip.exe version failed" }
+          # Installing again replaces the binary.
+          Invoke-Expression (Get-Content -Raw .\install.ps1)
+          Stop-Process -Id $server.Id -Force

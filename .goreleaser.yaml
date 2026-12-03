@@ -1,0 +1,63 @@
+# Release builds of the rip CLI. .github/workflows/release.yml runs this when
+# a v* tag is pushed. Try it locally without publishing:
+#   go run github.com/goreleaser/goreleaser/v2@latest release --snapshot --clean
+version: 2
+
+project_name: rip
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: rip
+    main: ./cmd/rip
+    binary: rip
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/Emmanuelmelvin/rest-in-peace/internal/cli.buildVersion={{ .Tag }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: rip
+    # No version in the name, so install.sh and install.ps1 can always fetch
+    # releases/latest/download/rip_<os>_<arch>.<ext>.
+    name_template: "rip_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+
+release:
+  footer: |
+    ## Install
+
+    You need [Go 1.26+](https://go.dev/dl/) to compile your programs; the binaries `rip build` makes need nothing.
+
+    ```sh
+    curl -fsSL https://raw.githubusercontent.com/Emmanuelmelvin/rest-in-peace/main/install.sh | sh
+    ```
+
+    ```powershell
+    irm https://raw.githubusercontent.com/Emmanuelmelvin/rest-in-peace/main/install.ps1 | iex
+    ```
+
+    Or with Go: `go install github.com/Emmanuelmelvin/rest-in-peace/cmd/rip@{{ .Tag }}`

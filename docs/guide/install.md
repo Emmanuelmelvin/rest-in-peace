@@ -39,23 +39,56 @@ go version
 
 ## 2. Install rip
 
+The install script downloads the latest release for your OS and CPU, checks its SHA-256 against the release's `checksums.txt`, and tells you if Go is missing.
+
+::: code-group
+
+```sh [macOS / Linux]
+curl -fsSL https://raw.githubusercontent.com/Emmanuelmelvin/rest-in-peace/main/install.sh | sh
+```
+
+```powershell [Windows]
+irm https://raw.githubusercontent.com/Emmanuelmelvin/rest-in-peace/main/install.ps1 | iex
+```
+
+:::
+
+- On macOS and Linux, `rip` goes in `~/.local/bin`. If that isn't on your `PATH`, the script prints the line to add to your shell profile.
+- On Windows, `rip.exe` goes in `%LOCALAPPDATA%\Programs\rip`, and that folder is added to your user `PATH`. Open a new terminal afterwards.
+
+You can change what it does with environment variables:
+
+| Variable | |
+|---|---|
+| `RIP_VERSION` | A release tag such as `v0.1.0`. Default: the latest release. |
+| `RIP_INSTALL_DIR` | Where to put `rip`. |
+| `RIP_NO_MODIFY_PATH` | Windows only: set to `1` to leave your `PATH` alone. |
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Emmanuelmelvin/rest-in-peace/main/install.sh | RIP_VERSION=v0.1.0 sh
+```
+
+Prefer to read a script before you run it? Download [`install.sh`](https://github.com/Emmanuelmelvin/rest-in-peace/blob/main/install.sh) or [`install.ps1`](https://github.com/Emmanuelmelvin/rest-in-peace/blob/main/install.ps1), or grab an archive from the [releases page](https://github.com/Emmanuelmelvin/rest-in-peace/releases) yourself. Each release has Linux, macOS and Windows builds for amd64 and arm64.
+
+### Or with Go
+
 ```sh
 go install github.com/Emmanuelmelvin/rest-in-peace/cmd/rip@latest
 ```
 
-This builds `rip` and puts it in Go's bin directory. Make sure that directory is on your `PATH`:
+This builds `rip` from source and puts it in Go's bin directory. Make sure that directory is on your `PATH`:
 
 ::: code-group
+
+```sh [macOS / Linux]
+# Usually ~/go/bin. Add this to ~/.zshrc or ~/.bashrc:
+export PATH="$PATH:$(go env GOPATH)/bin"
+```
 
 ```powershell [Windows]
 # Usually %USERPROFILE%\go\bin. The Go installer adds it for you;
 # open a new terminal after installing.
 $env:Path -split ';' | Select-String 'go\\bin'
-```
-
-```sh [macOS / Linux]
-# Usually ~/go/bin. Add this to ~/.zshrc or ~/.bashrc:
-export PATH="$PATH:$(go env GOPATH)/bin"
 ```
 
 :::
@@ -64,7 +97,7 @@ export PATH="$PATH:$(go env GOPATH)/bin"
 
 ```sh
 rip version
-# rip v0.x.x (linux/amd64)
+# rip v0.1.0 (linux/amd64)
 ```
 
 Then write the smallest server there is:
@@ -87,10 +120,12 @@ Open <http://localhost:8080/hello> and you're done. Next: the [quick start](/gui
 
 ## Updating
 
-Run the same command again. `@latest` picks up the newest version:
+Run the same install command again. It replaces `rip` with the latest release, or the one in `RIP_VERSION`. If you installed with Go, run `go install …@latest` again.
+
+To see what you have:
 
 ```sh
-go install github.com/Emmanuelmelvin/rest-in-peace/cmd/rip@latest
+rip version
 ```
 
 ## From source
@@ -107,7 +142,9 @@ go test ./...
 
 ## Troubleshooting
 
-**`rip: command not found`** — Go's bin directory isn't on your `PATH`. See step 2, then open a new terminal.
+**`rip: command not found`** — The install directory isn't on your `PATH` (`~/.local/bin` from the script, Go's bin directory from `go install`). See step 2, then open a new terminal.
+
+**`?INSTALL ERROR — checksum mismatch`** — The download was corrupted or changed in transit. Run the script again; if it keeps happening, open an issue.
 
 **`go` not found when running `rip run` or `rip build`** — `rip` calls the Go toolchain to compile. Install Go (step 1) and make sure `go version` works in the same terminal.
 
