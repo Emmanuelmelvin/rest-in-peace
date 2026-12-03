@@ -111,7 +111,7 @@ Stubs in the code are marked `TODO(task X.Y)`, so `grep -rn "TODO(task 1.2)"` fi
 
 - [x] 6.1 `P0` README: pitch, quick start, language reference, invoicing walkthrough
 - [x] 6.2 `P0` Bug bash against the acceptance criteria; golden suite ≥ 80 programs · **[Kiro: acceptance-criteria goldens `bash_*`]**
-- [ ] 6.3 `P0` Kiro usage write-up (`docs/kiro.md`)
+- [x] 6.3 `P0` Kiro usage write-up (`docs/kiro.md`)
 - [ ] 6.4 `P0` Demo video under 3 min on YouTube
 - [ ] 6.5 `P0` Submit on Devpost **before Fri 4 Dec, 11:00 PM WAT**
 - [x] 6.6 `P1` VS Code / Kiro extension with a TextMate grammar for `.bas` highlighting
@@ -182,7 +182,7 @@ Every task below is **[Kiro]** except 9.0, which edits frozen shared files (`go.
 
 ## Phase 9 — Server-Sent Events
 
-- [ ] 9.0 `P0` Realtime seams (serial, lands before every other Phase 9–11 task)
+- [x] 9.0 `P0` Realtime seams (serial, lands before every other Phase 9–11 task)
   - Pin `github.com/coder/websocket` in `go.mod`, `go.sum` and `internal/build/deps.go`, and make sure playground builds can download it.
   - `rt/realtime.go` in full: the `stream` type, the `subscriber` interface, `c.beginStream`, `c.finishStream`, `c.requireHandler`, `Connected`; the new `Ctx` fields set in `serveRequest`; `serveRequest` handing streams to `finishStream`; `serveOn` calling `a.closeStreams()` before `srv.Shutdown`.
   - `rt/sseparse.go` in full: the SSE line parser (+ `_test.go`).
@@ -190,69 +190,69 @@ Every task below is **[Kiro]** except 9.0, which edits frozen shared files (`go.
   - `internal/compiler/codegen/realtime.go` and the `builtins` map in `internal/compiler/check/check.go` register all 24 built-ins, with short `reference.json` entries so `TestReferenceCoversBuiltins` passes (design §4.13 table) and reject them in classic mode. Add goldens `errors/realtime_classic_*`.
   - Done when: `go vet ./...` and every existing test pass, and a structured program that calls each built-in compiles and fails at runtime with the not-built-yet error.
   - _Requirements: 21.3, 21.4, 21.5_
-- [ ] 9.1 `P0` SSE writer · **[Kiro]**: `SSESTART`, `SSESEND`, `SSEHOLD`, 15 s `: ping` heartbeat, `sseWriteError`, the SSE subscriber (queue + writer goroutine)
+- [x] 9.1 `P0` SSE writer · **[Kiro]**: `SSESTART`, `SSESEND`, `SSEHOLD`, 15 s `: ping` heartbeat, `sseWriteError`, the SSE subscriber (queue + writer goroutine)
   - `rt/sse.go`, `rt/sse_test.go`, goldens `testdata/golden/structured/sse_*.test.bas`
   - _Requirements: 18.1–18.7_
-- [ ] 9.2 `P0` Topics, stream registry, limits, shutdown · **[Kiro]**: `SUBSCRIBE`, `UNSUBSCRIBE`, `PUBLISH`, `acquireStreamSlot` (`RIP_MAX_STREAMS`), `registerConn`, `App.closeStreams`, slow-subscriber eviction
+- [x] 9.2 `P0` Topics, stream registry, limits, shutdown · **[Kiro]**: `SUBSCRIBE`, `UNSUBSCRIBE`, `PUBLISH`, `acquireStreamSlot` (`RIP_MAX_STREAMS`), `registerConn`, `App.closeStreams`, slow-subscriber eviction
   - `rt/hub.go`, `rt/hub_test.go` (include a `-race` test with 1,000 subscribers and concurrent publishers), goldens `testdata/golden/structured/hub_*.test.bas`
   - _Requirements: 21.1, 21.2, 21.5_
-- [ ] 9.3 `P0` Stream helpers for `rip test` · **[Kiro]**: `SSEEVENTS`, `STREAMREQUEST`
+- [x] 9.3 `P0` Stream helpers for `rip test` · **[Kiro]**: `SSEEVENTS`, `STREAMREQUEST`
   - `rt/expect_stream.go`, `rt/expect_stream_test.go`, goldens `testdata/golden/structured/streamtest_*.test.bas`
   - _Requirements: 21.7_
-- [ ] 9.4 `P0` Playground host streaming · **[Kiro]**: stream detection in the proxy, `FlushInterval: -1`, a 60 s stream context instead of the watchdog, WebSocket upgrade passthrough, `STREAM OPEN/CLOSED` log lines, `playgroundStreamDeadline` and `playgroundStreamLimit` (5)
+- [x] 9.4 `P0` Playground host streaming · **[Kiro]**: stream detection in the proxy, `FlushInterval: -1`, a 60 s stream context instead of the watchdog, WebSocket upgrade passthrough, `STREAM OPEN/CLOSED` log lines, `playgroundStreamDeadline` and `playgroundStreamLimit` (5)
   - `internal/playground/proxy.go`, new `internal/playground/stream_test.go`, `rt/playground.go` (the two stream functions only), `rt/playground_test.go`
   - _Requirements: 21.6_
-- [ ] 9.5 `P1` Playground front end · **[Kiro]**: live SSE event list and a WebSocket console in the request tester; samples *Live Ticker (SSE)* and *Chat Room (WebSocket)*
+- [x] 9.5 `P1` Playground front end · **[Kiro]**: live SSE event list and a WebSocket console in the request tester; samples *Live Ticker (SSE)* and *Chat Room (WebSocket)*
   - new `playground/web/src/StreamPanel.tsx`, `playground/web/src/App.tsx` (mounting it), `playground/web/src/samples.ts`, `playground/web/src/styles.css`
   - _Requirements: 21.6_
-- [ ] 9.6 `P1` Example: live order board (SSE) · **[Kiro]**: `POST /orders` writes to SQLite and `PUBLISH`es, `GET /orders/live` streams, `GET /` serves a small HTML page, with tests
+- [x] 9.6 `P1` Example: live order board (SSE) · **[Kiro]**: `POST /orders` writes to SQLite and `PUBLISH`es, `GET /orders/live` streams, `GET /` serves a small HTML page, with tests
   - `examples/live-orders/**`
   - _Requirements: 18, 21.1_
 
 ## Phase 10 — Streamed HTTP
 
-- [ ] 10.1 `P0` Streamed responses · **[Kiro]**: `STREAMSTART`, `STREAMWRITE`, `STREAMLINE`, the mixing check with SSE, HEAD handling, abort on error
+- [x] 10.1 `P0` Streamed responses · **[Kiro]**: `STREAMSTART`, `STREAMWRITE`, `STREAMLINE`, the mixing check with SSE, HEAD handling, abort on error
   - `rt/stream.go`, `rt/stream_test.go`, goldens `testdata/golden/structured/stream_*.test.bas`
   - _Requirements: 19.1–19.4_
-- [ ] 10.2 `P0` Outbound streams · **[Kiro]**: `FETCHOPEN`, `FETCHNEXT`, `FETCHCLOSE`, using the `fetchDialer` transport hook from `rt/fetch.go` (read it, don't edit it), `readSSE` from `rt/sseparse.go`, the 1 MB item cap, and auto-close at request end
+- [x] 10.2 `P0` Outbound streams · **[Kiro]**: `FETCHOPEN`, `FETCHNEXT`, `FETCHCLOSE`, using the `fetchDialer` transport hook from `rt/fetch.go` (read it, don't edit it), `readSSE` from `rt/sseparse.go`, the 1 MB item cap, and auto-close at request end
   - `rt/fetchstream.go`, `rt/fetchstream_test.go`, goldens `testdata/golden/structured/fetchstream_*.test.bas`
   - _Requirements: 19.5_
-- [ ] 10.3 `P1` Example: MCP server over Streamable HTTP · **[Kiro]**: `POST /mcp` JSON-RPC (`initialize`, `tools/list`, `tools/call`), answering with JSON or SSE depending on `Accept`, `Mcp-Session-Id`, `GET /mcp` for server-to-client events; checked against the current MCP specification, with tests
+- [x] 10.3 `P1` Example: MCP server over Streamable HTTP · **[Kiro]**: `POST /mcp` JSON-RPC (`initialize`, `tools/list`, `tools/call`), answering with JSON or SSE depending on `Accept`, `Mcp-Session-Id`, `GET /mcp` for server-to-client events; checked against the current MCP specification, with tests
   - `examples/mcp-server/**`
   - _Requirements: 18, 19_
-- [ ] 10.4 `P1` Example: streaming export and relay · **[Kiro]**: `GET /export.ndjson` streams SQL rows with `STREAMLINE`; `GET /relay` reads an upstream SSE stream with `FETCHOPEN`/`FETCHNEXT` and re-sends it with `SSESEND`. The upstream URL comes from `ENV`; nothing is hard-coded.
+- [x] 10.4 `P1` Example: streaming export and relay · **[Kiro]**: `GET /export.ndjson` streams SQL rows with `STREAMLINE`; `GET /relay` reads an upstream SSE stream with `FETCHOPEN`/`FETCHNEXT` and re-sends it with `SSESEND`. The upstream URL comes from `ENV`; nothing is hard-coded.
   - `examples/stream-relay/**`
   - _Requirements: 19_
 
 ## Phase 11 — WebSockets & realtime hardening
 
-- [ ] 11.1 `P0` WebSocket core · **[Kiro]**: `WSACCEPT`, `WSRECEIVE`, `WSSEND`, `WSCLOSE`, `WSID`, the per-connection writer, the 30 s ping, `wsCloseError`, the WebSocket subscriber
+- [x] 11.1 `P0` WebSocket core · **[Kiro]**: `WSACCEPT`, `WSRECEIVE`, `WSSEND`, `WSCLOSE`, `WSID`, the per-connection writer, the 30 s ping, `wsCloseError`, the WebSocket subscriber
   - `rt/ws.go`, `rt/ws_test.go`, goldens `testdata/golden/structured/ws_*.test.bas`
   - _Requirements: 20.1–20.7_
-- [ ] 11.2 `P0` WebSocket client for `rip test` · **[Kiro]**: `WSCONNECT`, `WSCLIENTSEND`, `WSCLIENTRECEIVE`, `WSCLIENTCLOSE` over a lazily started `httptest.Server`
+- [x] 11.2 `P0` WebSocket client for `rip test` · **[Kiro]**: `WSCONNECT`, `WSCLIENTSEND`, `WSCLIENTRECEIVE`, `WSCLIENTCLOSE` over a lazily started `httptest.Server`
   - `rt/expect_ws.go`, `rt/expect_ws_test.go`, goldens `testdata/golden/structured/wstest_*.test.bas`
   - _Requirements: 21.7_
-- [ ] 11.3 `P0` WebSocket policy · **[Kiro]**: origin matching (same-origin by default, `"origins"` patterns), subprotocols, `RIP_WS_MAX_MESSAGE_BYTES`, keepalive timings
+- [x] 11.3 `P0` WebSocket policy · **[Kiro]**: origin matching (same-origin by default, `"origins"` patterns), subprotocols, `RIP_WS_MAX_MESSAGE_BYTES`, keepalive timings
   - `rt/ws_policy.go`, `rt/ws_policy_test.go`
   - _Requirements: 20.1, 20.5, 20.6_
-- [ ] 11.4 `P1` Example: chat rooms · **[Kiro]**: WebSocket chat with rooms via `SUBSCRIBE`/`PUBLISH`, history in SQLite, `BEARERJWT` on the socket, an HTML client, with tests
+- [x] 11.4 `P1` Example: chat rooms · **[Kiro]**: WebSocket chat with rooms via `SUBSCRIBE`/`PUBLISH`, history in SQLite, `BEARERJWT` on the socket, an HTML client, with tests
   - `examples/chat/**`
   - _Requirements: 20, 21.1_
-- [ ] 11.5 `P0` Adversarial tests · **[Kiro]**: SSE event injection through newlines, slowloris and slow subscribers, oversized and binary frames, cross-site WebSocket hijacking, the stream cap, shutdown with 500 open streams, playground stream deadline. Test files only: they are written against the spec and turn green as tracks merge.
+- [x] 11.5 `P0` Adversarial tests · **[Kiro]**: SSE event injection through newlines, slowloris and slow subscribers, oversized and binary frames, cross-site WebSocket hijacking, the stream cap, shutdown with 500 open streams, playground stream deadline. Test files only: they are written against the spec and turn green as tracks merge.
   - new `rt/realtime_security_test.go`, new `internal/playground/realtime_security_test.go`
   - _Requirements: 18.1, 20.1, 20.5, 21.1, 21.2, 21.5, 21.6_
-- [ ] 11.6 `P1` Fuzzing · **[Kiro]**: `FuzzSSEEncode` (no input yields an extra event), `FuzzSSEParse`, `FuzzNDJSONLine`; add them to the CI fuzz step (`-fuzztime=30s` each)
+- [x] 11.6 `P1` Fuzzing · **[Kiro]**: `FuzzSSEEncode` (no input yields an extra event), `FuzzSSEParse`, `FuzzNDJSONLine`; add them to the CI fuzz step (`-fuzztime=30s` each)
   - new `rt/realtime_fuzz_test.go`, `.github/workflows/ci.yml` (the fuzz matrix entries only)
   - _Requirements: 17.4, 18.1_
-- [ ] 11.7 `P1` Editor support · **[Kiro]**: hover and completion docs for all 24 built-ins, snippets for an SSE route, a streamed export and a WebSocket loop
+- [x] 11.7 `P1` Editor support · **[Kiro]**: hover and completion docs for all 24 built-ins, snippets for an SSE route, a streamed export and a WebSocket loop
   - `editors/vscode/src/reference.json`, new `editors/vscode/snippets/realtime.json`, `editors/vscode/package.json` (`contributes.snippets` only), new `internal/lsp/realtime_test.go`
   - _Requirements: 17.7_
-- [ ] 11.8 `P0` Docs · **[Kiro]**: a "Streaming & realtime" chapter in `docs/language.md`, new `docs/realtime.md` (guide and recipes), a README section, and the built-in list in `.kiro/steering/language.md`
+- [x] 11.8 `P0` Docs · **[Kiro]**: a "Streaming & realtime" chapter in `docs/language.md`, new `docs/realtime.md` (guide and recipes), a README section, and the built-in list in `.kiro/steering/language.md`
   - `docs/language.md`, new `docs/realtime.md`, `README.md` (the realtime section only), `.kiro/steering/language.md` (the built-ins list only)
   - _Requirements: 18–21_
-- [ ] 11.9 `P1` Benchmarks · **[Kiro]**: idle RSS per 10,000 SSE streams and per 10,000 WebSockets, `PUBLISH` fan-out latency to 1,000 subscribers, WebSocket echo messages/s; publish the numbers
+- [x] 11.9 `P1` Benchmarks · **[Kiro]**: idle RSS per 10,000 SSE streams and per 10,000 WebSockets, `PUBLISH` fan-out latency to 1,000 subscribers, WebSocket echo messages/s; publish the numbers
   - new `bench/realtime/**`, `docs/benchmarks.md` (a new section)
   - _Requirements: 14.1_
-- [ ] 11.10 `P0` Acceptance goldens · **[Kiro]**: one golden per acceptance criterion of Requirements 18–21 that the other tracks' goldens don't already cover, including `CORS` + SSE, `BEARERJWT` + WebSocket, `RESPOND` before and after a stream, `TRANSACTION` inside a stream, `PUBLISH` from `EVERY`
+- [x] 11.10 `P0` Acceptance goldens · **[Kiro]**: one golden per acceptance criterion of Requirements 18–21 that the other tracks' goldens don't already cover, including `CORS` + SSE, `BEARERJWT` + WebSocket, `RESPOND` before and after a stream, `TRANSACTION` inside a stream, `PUBLISH` from `EVERY`
   - new `testdata/golden/*/rtbash_*`, `docs/bugbash.md` (a new section)
   - _Requirements: 18–21_
