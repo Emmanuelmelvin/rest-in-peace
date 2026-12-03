@@ -21,3 +21,10 @@ playground/web/dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Docs site build output
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+# Generated from editors/vscode/src/reference.json by docs/.vitepress/gen-reference.mjs
+docs/reference/builtins.md
+docs/reference/keywords.md
