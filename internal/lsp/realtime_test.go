@@ -71,10 +71,14 @@ func TestT117editorHover(t *testing.T) {
 	c := newClient(t)
 	uri := c.open(path, t117editorText)
 	c.diagnostics(uri, 1)
-	for _, tc := range []struct{ sub, sig string }{
-		{"SSESEND(", "SSESEND(data, [event], [id]) → NIL"},
-		{"PUBLISH(", "PUBLISH(topic, value, [event]) → INTEGER"},
-		{"SSEHOLD(", "SSEHOLD() → NIL"},
+	// PUBLISH works anywhere, so only the handler-only built-ins carry the note.
+	for _, tc := range []struct {
+		sub, sig    string
+		handlerOnly bool
+	}{
+		{"SSESEND(", "SSESEND(data, [event], [id]) → NIL", true},
+		{"PUBLISH(", "PUBLISH(topic, value, [event]) → INTEGER", false},
+		{"SSEHOLD(", "SSEHOLD() → NIL", true},
 	} {
 		l, ch := position(t, t117editorText, tc.sub, 2)
 		var h *Hover
@@ -86,8 +90,11 @@ func TestT117editorHover(t *testing.T) {
 			continue
 		}
 		v := h.Contents.Value
-		if !strings.Contains(v, tc.sig) || !strings.Contains(v, "ROUTE handler") {
-			t.Errorf("hover on %s = %q, want signature %q and the handler note", tc.sub, v, tc.sig)
+		if !strings.Contains(v, tc.sig) {
+			t.Errorf("hover on %s = %q, want signature %q", tc.sub, v, tc.sig)
+		}
+		if strings.Contains(v, "ROUTE handler") != tc.handlerOnly {
+			t.Errorf("hover on %s = %q: handler note present = %v, want %v", tc.sub, v, !tc.handlerOnly, tc.handlerOnly)
 		}
 	}
 }
