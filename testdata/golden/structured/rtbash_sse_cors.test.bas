@@ -23,10 +23,10 @@ TEST "CORS HEADERS ARE ON THE STREAM"
 END TEST
 
 TEST "EVENTS ARRIVE IN ORDER WITH THEIR FIELDS"
-  LET events = SSEEVENTS(REQUEST("GET", "/events").body)
-  EXPECT LEN(events) = 2
-  EXPECT events[0].data = "one"
-  EXPECT events[1].event = "tick"
-  EXPECT events[1].id = "7"
-  EXPECT JSONPARSE(events[1].data).n = 2
+  LET got = SSEEVENTS(REQUEST("GET", "/events").body)
+  EXPECT LEN(got) = 2
+  EXPECT got[0].data = "one"
+  EXPECT got[1].event = "tick"
+  EXPECT got[1].id = "7"
+  EXPECT JSONPARSE(got[1].data).n = 2
 END TEST

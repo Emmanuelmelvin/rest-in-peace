@@ -3,14 +3,14 @@
 SHARED DIM loopEnded AS BOOLEAN = FALSE
 SHARED DIM holdEnded AS BOOLEAN = FALSE
 
-ROUTE GET "/loop" CALL Loop
+ROUTE GET "/loop" CALL LoopWhileConnected
 ROUTE GET "/hold" CALL Hold
 ROUTE GET "/once" CALL Once
 ROUTE GET "/start" CALL Start
 ROUTE GET "/subscribe" CALL Subscriber
 SERVE
 
-FUNCTION Loop(req)
+FUNCTION LoopWhileConnected(req)
   WHILE CONNECTED()
     SSESEND("tick")
     SLEEP(20)
