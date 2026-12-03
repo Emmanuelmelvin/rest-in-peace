@@ -22,7 +22,8 @@ TEST "EXPORT STREAMS A ROW AS ONE JSON LINE"
 END TEST
 
 TEST "EXPORT SENDS EVERY ROW, MORE THAN ONE PAGE"
-  FOR i = 2 TO 600
+  ' Each TEST starts with an empty database, so insert all 600 rows here.
+  FOR i = 1 TO 600
     SQLEXEC("INSERT INTO events (id, name, amount) VALUES ($1, 'bulk', $2)", i, i)
   NEXT
   LET r = REQUEST("GET", "/export.ndjson", NIL, {"x-api-key": "test-key"})

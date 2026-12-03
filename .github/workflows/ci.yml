@@ -21,6 +21,35 @@ jobs:
       - run: go test -race ./internal/lsp
       - run: go build ./cmd/rip ./cmd/playground
 
+  # Each example's own `rip test` suite, as the README tells people to run it.
+  # Every examples/<name>/ with a tests/ folder is picked up, so a new example
+  # is tested without editing this file. All of them run; any failure fails the job.
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go build -o "$RUNNER_TEMP/rip" ./cmd/rip
+      - name: rip test in each example
+        run: |
+          failed=""
+          for dir in examples/*/; do
+            [ -d "$dir/tests" ] || continue
+            name=$(basename "$dir")
+            echo "::group::$name"
+            if ! (cd "$dir" && "$RUNNER_TEMP/rip" test); then
+              failed="$failed $name"
+              echo "::error title=rip test failed::examples/$name"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "rip test failed in:$failed"
+            exit 1
+          fi
+
   # The VS Code extension: its unit tests, then the real `rip lsp` over stdio.
   vscode:
     runs-on: ubuntu-latest

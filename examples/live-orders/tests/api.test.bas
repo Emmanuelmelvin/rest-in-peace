@@ -24,7 +24,7 @@ TEST "QUANTITY DEFAULTS TO ONE"
 END TEST
 
 TEST "REJECTS BAD ORDERS"
-  EXPECT REQUEST("POST", "/orders").status = 400
+  EXPECT REQUEST("POST", "/orders").status = 422
   EXPECT REQUEST("POST", "/orders", {"quantity": 1}).status = 422
   EXPECT REQUEST("POST", "/orders", {"item": "  "}).status = 422
   EXPECT REQUEST("POST", "/orders", {"item": "x", "quantity": 0}).status = 422

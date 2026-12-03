@@ -334,6 +334,10 @@ The full design is in [`.kiro/specs/rip-basic/design.md`](.kiro/specs/rip-basic/
 |---|---|---|
 | **[`examples/invoicing`](examples/invoicing)** | An invoicing API: `DECIMAL` totals, Postgres `TRANSACTION`, `APIKEY` auth, migrations, tests, a distroless `Dockerfile` | `cd examples/invoicing && rip test` |
 | **[`examples/url-shortener`](examples/url-shortener)** | A URL shortener: `302` redirects, click counting, Go `net/url` and `regexp`, `RATELIMIT`, route groups | `cd examples/url-shortener && rip test` |
+| **[`examples/live-orders`](examples/live-orders)** | A live order board: `POST /orders` saves to SQL and `PUBLISH`es, and every open page gets the order over Server-Sent Events (`SUBSCRIBE`, `SSEHOLD`) | `cd examples/live-orders && rip test` |
+| **[`examples/chat`](examples/chat)** | Chat rooms over WebSockets: a topic per room, history in SQL, `BEARERJWT` traded for a one-time socket ticket, an HTML client | `cd examples/chat && rip test` |
+| **[`examples/mcp-server`](examples/mcp-server)** | A Model Context Protocol server over Streamable HTTP: JSON-RPC answered as JSON or as an SSE stream, sessions, progress events, `APIKEY` | `cd examples/mcp-server && rip test` |
+| **[`examples/stream-relay`](examples/stream-relay)** | Streaming both ways: a SQL table exported as NDJSON with `STREAMLINE`, and another server's SSE stream relayed with `FETCHOPEN`/`FETCHNEXT` | `cd examples/stream-relay && rip test` |
 | **[`examples/classic-todo.bas`](examples/classic-todo.bas)** | A full CRUD API in 1975-style `GOSUB`/`GOTO` BASIC | `rip run examples/classic-todo.bas` |
 | **[`examples/goto-hell.bas`](examples/goto-hell.bas)** | An infinite `GOTO` loop, to see the loop guard catch it | `rip run examples/goto-hell.bas` |
 

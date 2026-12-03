@@ -40,7 +40,7 @@ const ripGrammar = JSON.parse(
 
 // docs/ also holds the project's internal planning notes. They stay in the
 // repository but are not part of the site.
-const internal = ['phase*-tracks.md', 'bugbash.md', 'kiro.md', 'README.md', 'node_modules/**']
+const internal = ['phase*-tracks.md', 'bugbash.md', 'kiro.md', 'demo-video.md', 'README.md', 'node_modules/**']
 
 // GitHub Pages serves a project site from /<repo>/. Override with DOCS_BASE
 // for a custom domain (DOCS_BASE=/).
