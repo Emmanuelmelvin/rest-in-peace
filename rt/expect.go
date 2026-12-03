@@ -410,7 +410,17 @@ func (a *App) Request(c *Ctx, method, path string, body Value, headers *Map) *Ma
 	}
 
 	rec := httptest.NewRecorder()
-	a.Handler().ServeHTTP(rec, r)
+	func() {
+		// A streamed response that fails after it started aborts with
+		// http.ErrAbortHandler. A real client sees the body cut off, so
+		// REQUEST returns what was sent before the abort.
+		defer func() {
+			if p := recover(); p != nil && p != http.ErrAbortHandler {
+				panic(p)
+			}
+		}()
+		a.Handler().ServeHTTP(rec, r)
+	}()
 	res := rec.Result()
 
 	hdrs := NewMap()
