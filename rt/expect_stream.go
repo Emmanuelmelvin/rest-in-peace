@@ -95,12 +95,9 @@ func DoStreamRequest(c *Ctx, method, path string, ms Value, rest ...Value) Value
 	if !testRun() {
 		panic(Errorf(KindHTTP, "STREAMREQUEST only works in tests: put it inside a TEST block and run rip test"))
 	}
-	n, ok := ms.(int64)
-	if f, isF := ms.(float64); isF && f == float64(int64(f)) {
-		n, ok = int64(f), true
-	}
-	if !ok || n < 0 {
-		panic(Errorf(KindTypeMismatch, `STREAMREQUEST needs a number of milliseconds of 0 or more to stay connected, like STREAMREQUEST("GET", "/events", 500); got %s %s`, TypeName(ms), ToString(ms)))
+	n, ok := toMillis(ms)
+	if !ok {
+		panic(Errorf(KindTypeMismatch, `STREAMREQUEST needs a non-negative NUMBER of milliseconds to stay connected, like STREAMREQUEST("GET", "/events", 500); got %s %s`, TypeName(ms), ToString(ms)))
 	}
 	var body Value
 	var headers *Map
@@ -142,7 +139,7 @@ func DoStreamRequest(c *Ctx, method, path string, ms Value, rest ...Value) Value
 		handler.ServeHTTP(rec, r)
 	}()
 
-	timer := time.NewTimer(time.Duration(n) * time.Millisecond)
+	timer := time.NewTimer(time.Duration(n * float64(time.Millisecond)))
 	defer timer.Stop()
 	select {
 	case <-done:
@@ -161,13 +158,30 @@ func DoStreamRequest(c *Ctx, method, path string, ms Value, rest ...Value) Value
 	return streamResult(res, data)
 }
 
-// streamResult builds the {status, headers, body} map like Request does.
+// streamResult builds the {status, headers, body} map like Request does,
+// except that an NDJSON body stays a STRING: it is many JSON values, one
+// per line, even when only one line has arrived.
 func streamResult(res *http.Response, data []byte) *Map {
 	hdrs := NewMap()
 	for _, k := range sortedHeaderKeys(res.Header) {
 		hdrs.Set(strings.ToLower(k), strings.Join(res.Header[k], ", "))
 	}
-	return MapOf("status", int64(res.StatusCode), "headers", hdrs, "body", responseValue(res.Header.Get("Content-Type"), data))
+	ct := res.Header.Get("Content-Type")
+	var body Value
+	if isLineJSON(ct) {
+		if len(data) > 0 {
+			body = string(data)
+		}
+	} else {
+		body = responseValue(ct, data)
+	}
+	return MapOf("status", int64(res.StatusCode), "headers", hdrs, "body", body)
+}
+
+// isLineJSON reports whether contentType is NDJSON or JSON Lines.
+func isLineJSON(contentType string) bool {
+	ct := strings.ToLower(contentType)
+	return strings.Contains(ct, "ndjson") || strings.Contains(ct, "jsonl")
 }
 
 // newStreamTestRequest builds the in-process request STREAMREQUEST sends,
