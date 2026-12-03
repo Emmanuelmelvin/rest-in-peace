@@ -305,8 +305,8 @@ func TestRealtimeStubs(t *testing.T) {
 						return
 					}
 					e := FromPanic(r)
-					if !strings.Contains(e.Message, "is not built yet") {
-						return // built: its own tests cover it
+					if !strings.Contains(e.Message, s.name+" is not built yet") {
+						return // built (its own tests cover it), or it calls a stub that has its own row
 					}
 					want := s.name + " is not built yet (task " + s.task + " "
 					if e.Kind != KindInternal || !strings.Contains(e.Message, want) {

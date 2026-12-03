@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // fakeSub is a test double for the SSE and WebSocket subscribers.
@@ -167,6 +168,10 @@ func TestHubSlowSubscriberEvicted(t *testing.T) {
 	}
 	if last != 1 || fast.count() != 5 || slow.count() != 2 {
 		t.Errorf("last=%d fast=%d slow=%d", last, fast.count(), slow.count())
+	}
+	// PUBLISH closes a slow subscriber in a goroutine, so give it a moment.
+	for deadline := time.Now().Add(time.Second); slow.closed.Load() == 0 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
 	}
 	if slow.closed.Load() != 1 || slow.code.Load() != 1008 {
 		t.Errorf("slow closed %d times with code %d, want once with 1008", slow.closed.Load(), slow.code.Load())
