@@ -256,6 +256,29 @@ func TestWSReceiveAndSend(t *testing.T) {
 	}
 }
 
+// 20.2: messages that arrived before the client closed are not lost.
+func TestWSReceiveAfterClientClosed(t *testing.T) {
+	var got []Value
+	ready := make(chan struct{})
+	url, done := wsServe(t, func(c *Ctx, req Value) Value {
+		WSAccept(c)
+		<-ready // the client has sent and closed by now
+		for range 3 {
+			got = append(got, WSReceive(c))
+		}
+		return nil
+	})
+	conn := wsDial(t, url, nil)
+	wsWrite(t, conn, websocket.MessageText, "last")
+	wsWrite(t, conn, websocket.MessageText, "words")
+	_ = conn.Close(websocket.StatusNormalClosure, "")
+	close(ready)
+	waitDone(t, done)
+	if len(got) != 3 || got[0] != "last" || got[1] != "words" || got[2] != nil {
+		t.Errorf("WSRECEIVE returned %v, want [last words <nil>]", got)
+	}
+}
+
 // 20.3: WSSEND with an id works from any goroutine, never interleaves, and
 // returns FALSE for an unknown or closed connection. The queued messages are
 // all sent before the 1000 close.

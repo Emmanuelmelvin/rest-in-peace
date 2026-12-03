@@ -105,10 +105,12 @@ func (w *wsConn) closeState() (code int, reason string) {
 	return w.code, w.reason
 }
 
-func (w *wsConn) isClosing() bool {
+// closedHere reports whether this side started the close (WSCLOSE, an
+// error, the hub or shutdown), as opposed to the client going away.
+func (w *wsConn) closedHere() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.closing
+	return w.closing && w.code != wsGone
 }
 
 // enqueue puts b on the send queue without blocking. full is true when the
@@ -377,18 +379,34 @@ func WSAccept(c *Ctx, opts ...Value) string {
 // connection has closed (Requirement 20.2).
 func WSReceive(c *Ctx) Value {
 	w := currentWS(c, "WSRECEIVE")
-	if code, _ := w.closeState(); w.isClosing() && code != wsGone {
-		return nil // closed from this side: drop what is left unread
+	if w.closedHere() {
+		return nil // drop what is left unread; messages that came before the client closed are still returned
+	}
+	// Prefer the inbox: when the client goes away, the reader closes it and
+	// then cancels the stream's context, so both may be ready at once.
+	select {
+	case m, ok := <-w.in:
+		return wsInboxValue(m, ok)
+	default:
 	}
 	select {
 	case m, ok := <-w.in:
-		if !ok {
+		return wsInboxValue(m, ok)
+	case <-c.Context().Done():
+		select {
+		case m, ok := <-w.in:
+			return wsInboxValue(m, ok)
+		default:
 			return nil
 		}
-		return m
-	case <-c.Context().Done():
+	}
+}
+
+func wsInboxValue(m string, ok bool) Value {
+	if !ok {
 		return nil
 	}
+	return m
 }
 
 // WSSend implements WSSEND(value [, connId]) (Requirement 20.3). With a
