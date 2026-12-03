@@ -53,11 +53,10 @@ func TestRealtimeBuiltinsBuild(t *testing.T) {
 		pr(2, str("COMPILED")),
 		pr(3, call("SSEEVENTS", str("data: x"))),
 	))
-	if r.stdout != "COMPILED\n" {
-		t.Fatalf("stdout %q, stderr %q", r.stdout, r.stderr)
-	}
-	if r.exit == 0 || !strings.Contains(r.stderr, "SSEEVENTS is not built yet (task 9.3") {
-		t.Errorf("exit %d, stderr %q: want the not-built-yet error from the stub", r.exit, r.stderr)
+	// SSEEVENTS runs for real: an event with no blank line after it is never
+	// dispatched, so the result is empty.
+	if r.exit != 0 || r.stdout != "COMPILED\n[]\n" {
+		t.Errorf("exit %d, stdout %q, stderr %q", r.exit, r.stdout, r.stderr)
 	}
 }
 
