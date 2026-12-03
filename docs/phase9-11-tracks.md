@@ -18,7 +18,7 @@ The wave is wide because the features add **no grammar**. Every feature is a bui
 
 Branch `realtime-seams` from `main`. It is the only change allowed to touch the frozen shared files. See task 9.0 in `tasks.md` for the exact list. Once it lands, every built-in in the design §4.13 table compiles, and calling one panics with `?INTERNAL ERROR — <NAME> is not built yet` until its track replaces the stub.
 
-**Interfaces the tracks code against, all defined by 9.0 in `rt/realtime.go`:**
+**Interfaces the tracks code against, all defined by 9.0 in `rt/realtime.go` (read it first; it is short):**
 
 ```go
 type streamKind uint8 // streamSSE, streamChunked, streamWS
@@ -28,14 +28,25 @@ type subscriber interface {
 	close(code int, reason string)
 }
 
-func (c *Ctx) beginStream(kind streamKind, status int, headers *Map) *stream
-func (c *Ctx) requireHandler(name string)          // ?HTTP ERROR outside a ROUTE handler
-func (c *Ctx) currentStream() *stream               // nil before the stream starts
-func (s *stream) Context() context.Context          // cancelled on disconnect or shutdown
-func (s *stream) Flush() error
-func (s *stream) CountMessage()
+// name is the BASIC built-in, for error messages. Returns the existing stream
+// if one of the same kind already started; ?HTTP ERROR for another kind;
+// 503 TOO MANY OPEN STREAMS when acquireStreamSlot says no.
+func (c *Ctx) beginStream(name string, kind streamKind, status int, headers *Map) *stream
+func (c *Ctx) requireHandler(name string)   // ?HTTP ERROR outside a ROUTE handler
+func (c *Ctx) currentStream() *stream        // nil before the stream starts
+// c.w and c.r are the handler's http.ResponseWriter and *http.Request.
 
-// Stubs that tracks replace:
+func (s *stream) Context() context.Context  // cancelled on disconnect, shutdown or end
+func (s *stream) Write(p []byte) error      // SSE/chunked: locked write + flush, any goroutine
+func (s *stream) Flush() error
+func (s *stream) CountMessage()             // s.Messages() reads it, for the logs
+func (s *stream) OnEnd(f func())            // runs once at the end, newest first
+func (s *stream) Kind() streamKind; Status() int; Started() time.Time
+// s.Sub subscriber: set by sse.go / ws.go. s.State any: kind-specific state.
+// s.shutdown(): what closeStreams calls on each stream (Sub.close(1001), cancel).
+
+// Hooks that tracks replace. The hook bodies are working no-ops, so nothing
+// breaks before a track lands; the built-ins themselves panic "not built yet".
 func acquireStreamSlot() (release func(), ok bool)        // hub.go      (B)
 func registerConn(c *Ctx, s *stream) (unregister func())  // hub.go      (B)
 func (a *App) closeStreams()                              // hub.go      (B)
@@ -46,8 +57,13 @@ func playgroundStreamLimit() int                          // playground.go (D)
 func wsAcceptOptions(r *http.Request, opts Value) (*websocket.AcceptOptions, error) // ws_policy.go (M)
 func wsMaxMessageBytes() int64                            // ws_policy.go (M)
 func wsKeepalive() (interval, timeout time.Duration)      // ws_policy.go (M)
-func readSSE(r *bufio.Reader, maxItem int) (sseEvent, error) // sseparse.go (9.0, done)
+
+// Done in 9.0 (sseparse.go): pass the previous event's ID as lastID.
+func readSSE(r *bufio.Reader, maxItem int, lastID string) (sseEvent, error)
+func (e sseEvent) Value() *Map // {"event", "data", "id"}
 ```
+
+The Go signatures of the 24 built-ins are fixed by `internal/compiler/codegen/realtime.go`, and `TestRealtimeBuiltinsBuild` builds a program that calls each one. `rt/realtime_test.go`'s `TestRealtimeStubs` checks each stub names its task; it passes by itself once a stub is replaced, so leave that file alone.
 
 ## Tracks
 
@@ -90,7 +106,7 @@ So every track writes **unit tests that stand alone**, and goldens that may stay
 4. **Commit to your own branch** in your own worktree. Don't merge, don't push, don't open PRs.
 5. **Before every commit:**
    - `gofmt -l .` prints nothing, and `go vet ./...` passes;
-   - `go test -race ./rt -run '<YourPrefix>'` (or your package) passes;
+   - `go test ./rt -run '<YourPrefix>'` (or your package) passes, with `-race` where cgo is available (it isn't on the Windows dev machine, so CI's Linux run is the race check);
    - for goldens, `go test ./internal/golden -run '<your prefix>'`.
 
    Don't run the full `go test ./...` (~25 min); closeout does.

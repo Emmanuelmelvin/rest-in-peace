@@ -271,6 +271,9 @@ func (g *gen) call(e *ast.CallExpr, sc *scope, asStmt bool) gexpr {
 		return g.callUser(e, fn, sc, asStmt)
 	}
 	if b, ok := builtins[name]; ok {
+		if g.classicRealtime(e.At, name) {
+			return bad
+		}
 		if len(e.Args) < b.min || (b.max >= 0 && len(e.Args) > b.max) {
 			var want string
 			switch {
