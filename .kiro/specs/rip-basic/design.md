@@ -189,6 +189,49 @@ Each request runs on its own goroutine (from `net/http`). Plain module-level var
 ### 4.12 Loop guards (playground builds)
 With `--guard`, codegen inserts `c.Guard()` at every loop back-edge and `GOTO`. `Guard` checks the request deadline and the iteration budget, and panics with `rt.ErrEternalLoop`, which becomes `508`.
 
+### 4.13 Streaming & realtime (Requirements 18–21)
+
+**No grammar change.** Every feature is a built-in function. Codegen registers them from its own file (`internal/compiler/codegen/realtime.go`, in `init()`), the way `codegen/testing.go` registers `REQUEST`. Their names are also in the `builtins` map literal in `check/check.go`, because the VS Code extension's tests read that literal, and `editors/vscode/src/reference.json` has a short entry for each (task 11.7 expands them). The parser, `docs/grammar.md`, `token.go` and `ast.go` don't change.
+
+| Built-in | rt function | Returns | Owner (task) |
+|---|---|---|---|
+| `SSESTART`, `SSESEND`, `SSEHOLD` | `rt.SSEStart`, `rt.SSESend`, `rt.SSEHold` | NIL | `rt/sse.go` (9.1) |
+| `CONNECTED` | `rt.Connected` | BOOLEAN | `rt/realtime.go` (9.0) |
+| `SUBSCRIBE`, `UNSUBSCRIBE`, `PUBLISH` | `rt.Subscribe`, `rt.Unsubscribe`, `rt.Publish` | NIL, NIL, INTEGER | `rt/hub.go` (9.2) |
+| `SSEEVENTS`, `STREAMREQUEST` | `rt.SSEEvents`, `rt.DoStreamRequest` | ARRAY, MAP | `rt/expect_stream.go` (9.3) |
+| `STREAMSTART`, `STREAMWRITE`, `STREAMLINE` | `rt.StreamStart`, `rt.StreamWrite`, `rt.StreamLine` | NIL | `rt/stream.go` (10.1) |
+| `FETCHOPEN`, `FETCHNEXT`, `FETCHCLOSE` | `rt.FetchOpen`, `rt.FetchNext`, `rt.FetchClose` | MAP, ANY, NIL | `rt/fetchstream.go` (10.2) |
+| `WSACCEPT`, `WSRECEIVE`, `WSSEND`, `WSCLOSE`, `WSID` | `rt.WSAccept`, `rt.WSReceive`, `rt.WSSend`, `rt.WSClose`, `rt.WSID` | STRING, ANY, BOOLEAN, NIL, STRING | `rt/ws.go` (11.1) |
+| `WSCONNECT`, `WSCLIENTSEND`, `WSCLIENTRECEIVE`, `WSCLIENTCLOSE` | `rt.WSConnect`, `rt.WSClientSend`, `rt.WSClientReceive`, `rt.WSClientClose` | STRING, NIL, ANY, NIL | `rt/expect_ws.go` (11.2) |
+
+All of them take `c *rt.Ctx` first. In classic mode, codegen rejects them with `?SYNTAX ERROR — <NAME> only works in structured mode; remove the line numbers to use it` (Requirement 21.4).
+
+**The stream state machine (`rt/realtime.go`, written in full by task 9.0).** `Ctx` gains `w http.ResponseWriter`, `r *http.Request` and `stream *stream`, set by `serveRequest`. A `stream` records its kind (`sse`, `chunked` or `ws`), status, start time, message count, an `http.ResponseController` for flushing, a context cancelled on client disconnect or shutdown, and the release functions below.
+
+- `c.beginStream(kind, status, headers)`:
+  1. checks that `c` is inside a ROUTE handler, and that the response hasn't already streamed with a different kind;
+  2. takes a slot (`acquireStreamSlot`, in `hub.go`), or else panics with the `503` error;
+  3. applies `c.respHeaders` (from middleware) and then `headers`, and writes the status (WebSockets skip this step, because `WSAccept` hijacks the connection);
+  4. registers the stream for shutdown (`registerConn`, in `hub.go`) and switches to the stream deadline (`playgroundStreamDeadline`, in `playground.go`).
+- `serveRequest` → `callHandler` as before. If `c.stream != nil` afterwards, `c.finishStream(status, body, respond)` replaces `writeResponse`:
+  - an error ends the stream according to its kind: `sseWriteError` (`sse.go`), `http.ErrAbortHandler` for chunked, or `wsCloseError` (`ws.go`, close `1011`);
+  - a `RESPOND` after the start is logged as `?HTTP ERROR`.
+
+  `runOnFinish` then gets the stream's status, so `REQUESTLOG` logs it once.
+- `App.serveOn` calls `a.closeStreams()` (`hub.go`) as soon as shutdown starts, *before* `srv.Shutdown`. That cancels every stream context, so `SSEHOLD`/`WSRECEIVE` return and `Shutdown` can finish in time.
+- `rt/sseparse.go` (9.0, in full) has one SSE line parser. `FETCHNEXT` (10.2) and `SSEEVENTS` (9.3) both use it.
+
+**Topics (`rt/hub.go`).** A process-wide `map[topic]set[subscriber]` behind an `RWMutex`. `subscriber` (defined in `realtime.go`) is `deliver(topic string, v Value, event string) bool` and `close(code int, reason string)`. The SSE and WebSocket streams implement it with their own bounded queue (256) and a writer goroutine, so `PUBLISH` never blocks on a slow client. When `deliver` returns false, the hub closes that subscriber. A connection unsubscribes from everything when it ends.
+
+**WebSockets.** `github.com/coder/websocket`. `WSAccept` hijacks the connection after middleware has run. One writer goroutine per connection serializes `WSSEND` calls from any goroutine, and a ping loop runs every 30 s. `rt/ws_policy.go` (11.3) decides the `AcceptOptions` (origin patterns, subprotocols), the message cap and the keepalive timings, so `ws.go` holds no policy.
+
+**Playground.** `rt/playground.go` swaps the 5 s request deadline for a 60 s stream deadline on `beginStream`, and caps open streams at 5. `internal/playground/proxy.go` spots a stream (`Accept: text/event-stream`, an `Upgrade: websocket` request, or a streamed response) and proxies it with `FlushInterval: -1`, a 60 s + grace context instead of the request watchdog, and WebSocket upgrades passed through. It logs `STREAM OPEN` and `STREAM CLOSED (n messages, d s)`.
+
+**`rip test`.**
+- `REQUEST` already calls the handler in process with a recorder, so a streamed body arrives whole once the handler returns.
+- `STREAMREQUEST` runs the handler with a context it cancels after `ms`, which stands in for a client disconnecting.
+- `WSCONNECT` starts an `httptest.Server` over `a.Handler()` on first use, and closes it when the tests end.
+
 ## 5. Playground
 
 ```
@@ -242,3 +285,9 @@ The sources live in `examples/invoicing/` (`billing.bas`, `main.bas`, `migration
 - Secrets come from `ENV` and are redacted in logs (10.5). Internal error details are never sent to clients (6.5).
 - A body-size cap (7.9) and built-in rate limiting (8.3).
 - Playground: a process per program with memory and time caps, a watchdog, loop guards, an interop allowlist, the SSRF guard for `FETCH`, SQLite per program, and no host env or files. The host runs in its own container with no secrets.
+- Realtime (Requirements 18–21):
+  - SSE `data` is split on line breaks, and `event`/`id` with CR/LF are rejected, so a value can never inject a fake event.
+  - WebSockets accept only same-origin browsers by default, which blocks cross-site WebSocket hijacking.
+  - Message size caps, a bounded send queue per connection, a process-wide stream cap, and ping timeouts guard against slow and idle clients.
+  - `FETCHOPEN` uses the same SSRF guard as `FETCH`.
+  - Errors after a stream starts never send details to the client.

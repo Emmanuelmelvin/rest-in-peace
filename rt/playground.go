@@ -121,3 +121,43 @@ func blockedIP(ip netip.Addr) bool {
 	}
 	return false
 }
+
+// PlaygroundStreamTimeout is how long a stream may stay open in the hosted
+// playground (Requirement 21.6). The host proxy allows it plus one second.
+const PlaygroundStreamTimeout = 60 * time.Second
+
+// playgroundStreamTimeout is PlaygroundStreamTimeout; tests shorten it.
+var playgroundStreamTimeout = PlaygroundStreamTimeout
+
+// playgroundMaxStreams is how many streams a playground program may have open
+// at once (Requirement 21.6).
+const playgroundMaxStreams = 5
+
+// playgroundStreamDeadline switches a request's Guard deadline from the
+// 5 s request limit to the 60 s stream limit once its stream starts
+// (Requirement 21.6). beginStream calls it; it does nothing outside the
+// playground.
+//
+// The stream also ends when the limit is reached, so a handler blocked in
+// SSEHOLD or WSRECEIVE (where Guard never runs) returns before the host's
+// proxy gives up on it.
+func playgroundStreamDeadline(c *Ctx) {
+	if !isPlayground() {
+		return
+	}
+	d := playgroundStreamTimeout
+	c.SetDeadline(time.Now().Add(d))
+	if s := c.currentStream(); s != nil {
+		t := time.AfterFunc(d, s.cancel)
+		s.OnEnd(func() { t.Stop() })
+	}
+}
+
+// playgroundStreamLimit is how many streams a playground program may have
+// open at once (5), or 0 outside the playground. acquireStreamSlot uses it.
+func playgroundStreamLimit() int {
+	if isPlayground() {
+		return playgroundMaxStreams
+	}
+	return 0
+}

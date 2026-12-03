@@ -409,6 +409,23 @@ pre {
 .tok-variableName{ color: var(--fg); }
 .tok-operator    { color: var(--fg-dim); }
 
+/* ─── Live stream panel (SSE events and WebSocket console) ───────────────── */
+.stream-list {
+  min-height: 120px;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--fg-muted);
+  padding: 8px;
+  margin-bottom: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.stream-line.stream-in  { color: var(--fg); }
+.stream-line.stream-out { color: var(--accent); }
+.stream-line.stream-info { color: var(--fg-dim); }
+.stream-tag { color: #ffd166; }
+
 /* ─── Reduced-motion: disable every animation ───────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .crt::after,

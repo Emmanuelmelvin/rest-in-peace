@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -61,6 +62,10 @@ type App struct {
 
 	shutdownMu sync.Mutex
 	onShutdown []func()
+
+	// streamsClosed is set once shutdown starts closing streams, so a
+	// handler that starts one after that gets a 503 (Requirement 21.2).
+	streamsClosed atomic.Bool
 }
 
 // NewApp creates the app for a program whose entry file is entry (e.g. "main.bas").
@@ -230,6 +235,9 @@ func (a *App) serveOn(ctx context.Context, ln net.Listener) error {
 	select {
 	case err = <-errc:
 	case <-ctx.Done():
+		// End every open stream first, so handlers blocked in SSEHOLD or
+		// WSRECEIVE return and Shutdown can finish (Requirement 21.5).
+		a.closeStreams()
 		sctx, cancel := context.WithTimeout(context.Background(), ShutdownTimeout)
 		err = srv.Shutdown(sctx)
 		cancel()
@@ -343,6 +351,7 @@ func (a *App) serveRequest(w http.ResponseWriter, r *http.Request, run func(c *C
 	applyPlaygroundDeadline(c)
 	c.app = a
 	c.Req = req
+	c.w, c.r = w, r
 	mws := a.matchingMiddleware(r.URL.Path)
 	exec := run
 	if len(mws) > 0 {
@@ -354,7 +363,16 @@ func (a *App) serveRequest(w http.ResponseWriter, r *http.Request, run func(c *C
 			return run(c)
 		}
 	}
-	status, body, headers := callHandler(c, exec)
+	status, body, headers, how := callHandler(c, exec)
+	if c.stream != nil {
+		// The response already went out as a stream (realtime.go).
+		status, abort := c.finishStream(how)
+		c.runOnFinish(status)
+		if abort {
+			panic(http.ErrAbortHandler)
+		}
+		return
+	}
 	status = writeResponse(w, r, c, status, body, headers)
 	c.runOnFinish(status)
 }
@@ -362,7 +380,8 @@ func (a *App) serveRequest(w http.ResponseWriter, r *http.Request, run func(c *C
 // callHandler runs a handler and turns how it ended into a response:
 // RETURN v (or falling off the end) → 200 v, RESPOND → that response, END →
 // 200 NIL, and any error → ErrorResponse (Requirements 6.4, 6.5, 7.4, 7.5).
-func callHandler(c *Ctx, run func(c *Ctx) Value) (status int, body Value, headers *Map) {
+// how tells finishStream which of these it was.
+func callHandler(c *Ctx, run func(c *Ctx) Value) (status int, body Value, headers *Map, how handlerEnd) {
 	defer func() {
 		r := recover()
 		if r == nil {
@@ -370,10 +389,10 @@ func callHandler(c *Ctx, run func(c *Ctx) Value) (status int, body Value, header
 		}
 		switch x := r.(type) {
 		case *Respond:
-			status, body, headers = x.Status, x.Body, x.Headers
+			status, body, headers, how = x.Status, x.Body, x.Headers, endRespond
 			return
 		case endSignal:
-			status, body, headers = http.StatusOK, nil, nil
+			status, body, headers, how = http.StatusOK, nil, nil, endReturn
 			return
 		}
 		e := FromPanic(r)
@@ -381,9 +400,9 @@ func callHandler(c *Ctx, run func(c *Ctx) Value) (status int, body Value, header
 			e.File, e.Line = basLocation()
 		}
 		status, body = ErrorResponse(c, e)
-		headers = nil
+		headers, how = nil, endError
 	}()
-	return http.StatusOK, run(c), nil
+	return http.StatusOK, run(c), nil, endReturn
 }
 
 // parseRequest builds the Request. If the body is too large or is not JSON,

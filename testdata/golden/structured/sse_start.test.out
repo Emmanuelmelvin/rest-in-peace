@@ -1,0 +1,10 @@
+retry: 3000
+
+event: resume
+id: 42
+data: after 41
+
+
+PASS  STARTS WITH OPTIONS
+
+1 TEST: 1 PASSED, 0 FAILED

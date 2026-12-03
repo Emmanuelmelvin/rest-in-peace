@@ -1,0 +1,27 @@
+The golden runner speaks plain HTTP, so these exchanges cover what happens
+before the upgrade. ws_echo.test.bas covers the WebSocket itself.
+
+### a plain GET is not an upgrade
+GET /chat
+=> 426
+
+{"error": "EXPECTED A WEBSOCKET UPGRADE"}
+
+### RESPOND before WSACCEPT
+GET /chat?room=closed
+=> 404
+
+{"error": "NO SUCH ROOM"}
+
+### middleware before WSACCEPT
+GET /private/chat
+=> 401
+
+{"error": "WHO GOES THERE"}
+
+### past the guard, still not an upgrade
+GET /private/chat
+X-Api-Key: test-key
+=> 426
+
+{"error": "EXPECTED A WEBSOCKET UPGRADE"}

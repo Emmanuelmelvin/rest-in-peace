@@ -1,0 +1,10 @@
+data: hello
+
+event: tick
+id: 7
+data: {"n":1}
+
+
+PASS  STREAMS EVENTS
+
+1 TEST: 1 PASSED, 0 FAILED

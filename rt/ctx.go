@@ -2,6 +2,7 @@ package rt
 
 import (
 	"context"
+	"net/http"
 	"time"
 )
 
@@ -25,6 +26,13 @@ type Ctx struct {
 
 	// Req is the current request, or nil outside a request.
 	Req *Request
+
+	// w and r are the HTTP response and request a ROUTE handler is answering,
+	// and stream is its stream once one has started (realtime.go). All three
+	// are nil outside a request.
+	w      http.ResponseWriter
+	r      *http.Request
+	stream *stream
 
 	// txs is the stack of active TRANSACTION blocks (innermost last), so every
 	// SQL/SQLONE/SQLEXEC call during a TRANSACTION uses it (Requirement 9.5).

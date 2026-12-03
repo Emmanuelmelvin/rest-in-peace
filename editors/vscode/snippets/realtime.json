@@ -1,0 +1,45 @@
+{
+  "SSE route": {
+    "prefix": "sseroute",
+    "description": "A Server-Sent Events route that forwards a topic to the browser",
+    "body": [
+      "ROUTE GET \"${1:/events}\" CALL ${2:Events}",
+      "",
+      "FUNCTION ${2:Events}(req)",
+      "  SSESTART({\"retry\": ${3:3000}})",
+      "  SUBSCRIBE(\"${4:topic}\")",
+      "  SSEHOLD()",
+      "END FUNCTION"
+    ]
+  },
+  "Streamed export": {
+    "prefix": "streamexport",
+    "description": "A streamed NDJSON response that writes one line per row",
+    "body": [
+      "ROUTE GET \"${1:/export}\" CALL ${2:Export}",
+      "",
+      "FUNCTION ${2:Export}(req)",
+      "  STREAMSTART(200, {\"Content-Type\": \"application/x-ndjson\"})",
+      "  FOR EACH ${3:row} IN ${4:rows}",
+      "    STREAMLINE(${3:row})",
+      "  NEXT",
+      "END FUNCTION"
+    ]
+  },
+  "WebSocket loop": {
+    "prefix": "wsloop",
+    "description": "A WebSocket route with a receive loop",
+    "body": [
+      "ROUTE GET \"${1:/ws}\" CALL ${2:Socket}",
+      "",
+      "FUNCTION ${2:Socket}(req)",
+      "  LET id = WSACCEPT()",
+      "  LET msg = WSRECEIVE()",
+      "  WHILE msg <> NIL",
+      "    WSSEND(${3:msg})",
+      "    LET msg = WSRECEIVE()",
+      "  WEND",
+      "END FUNCTION"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+data: one
+data: two
+data: 
+data: event: fake
+
+
+PASS  SPLITS DATA LINES
+PASS  REJECTS A LINE BREAK IN EVENT
+
+2 TESTS: 2 PASSED, 0 FAILED

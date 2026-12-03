@@ -753,6 +753,205 @@
       ],
       "returns": "NIL",
       "doc": "Pauses for `ms` milliseconds. Stops early if the request is cancelled."
+    },
+    {
+      "name": "SSESTART",
+      "params": [
+        "[options]"
+      ],
+      "returns": "NIL",
+      "doc": "Starts a Server-Sent Events stream (`text/event-stream`). Options MAP: `retry` (client reconnect delay in ms) and `headers` (MAP of extra response headers). Optional, because `SSESEND` starts the stream by itself. Mixing it with `STREAMSTART` or `WSACCEPT` in one handler is a `?HTTP ERROR`. Past the open-stream limit it fails with `503 TOO MANY OPEN STREAMS`.\n\n```basic\nSSESTART({\"retry\": 3000})\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "SSESEND",
+      "params": [
+        "data",
+        "[event]",
+        "[id]"
+      ],
+      "returns": "NIL",
+      "doc": "Sends one Server-Sent Event and flushes it, starting the stream on first use. A STRING is sent as-is, anything else as JSON. Newlines in `data` become separate `data:` lines, and `event` and `id` cannot carry a newline, so a value can never forge a second event.\n\n```basic\nSSESEND({\"status\": \"shipped\"}, \"order\", \"42\")\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "SSEHOLD",
+      "params": [],
+      "returns": "NIL",
+      "doc": "Keeps the SSE stream open, forwarding every topic the stream `SUBSCRIBE`d to, until the client disconnects or the server shuts down. Without it the handler returns and the stream ends.\n\n```basic\nSUBSCRIBE(\"orders\")\nSSEHOLD()\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "CONNECTED",
+      "params": [],
+      "returns": "BOOLEAN",
+      "doc": "`TRUE` while the current request's client is still connected, `FALSE` after a disconnect or shutdown. Use it to end a streaming loop.\n\n```basic\nWHILE CONNECTED()\n  SSESEND(NOW())\n  SLEEP(1000)\nWEND\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "SUBSCRIBE",
+      "params": [
+        "topic"
+      ],
+      "returns": "NIL",
+      "doc": "Subscribes the current SSE stream or WebSocket to a topic, so every `PUBLISH` to it arrives on this connection. Subscriptions end with the connection. On an SSE route it starts the stream if it has not started.\n\n```basic\nSUBSCRIBE(\"room:\" + req.params.room)\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "UNSUBSCRIBE",
+      "params": [
+        "topic"
+      ],
+      "returns": "NIL",
+      "doc": "Unsubscribes the current SSE stream or WebSocket from a topic.\n\n```basic\nUNSUBSCRIBE(\"orders\")\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "PUBLISH",
+      "params": [
+        "topic",
+        "value",
+        "[event]"
+      ],
+      "returns": "INTEGER",
+      "doc": "Sends `value` to every subscriber of `topic` and returns how many connections it reached. A STRING goes as-is, anything else as JSON. Works anywhere, including `EVERY` and `SPAWN`. One process only.\n\n```basic\nLET n = PUBLISH(\"orders\", {\"id\": 42}, \"created\")\n```\n\nStructured mode only."
+    },
+    {
+      "name": "SSEEVENTS",
+      "params": [
+        "text"
+      ],
+      "returns": "ARRAY",
+      "doc": "Parses a Server-Sent Events body into an ARRAY of `{\"event\", \"data\", \"id\"}` maps, for asserting on a streamed response in a test.\n\n```basic\nLET evs = SSEEVENTS(res.body)\nEXPECT LEN(evs) = 2\n```\n\nOnly under `rip test`."
+    },
+    {
+      "name": "STREAMREQUEST",
+      "params": [
+        "method",
+        "path",
+        "ms",
+        "[body]",
+        "[headers]"
+      ],
+      "returns": "MAP",
+      "doc": "Like `REQUEST`, but a stream never ends on its own, so it disconnects after `ms` milliseconds and returns what the handler sent so far as `{\"status\", \"headers\", \"body\"}`.\n\n```basic\nLET res = STREAMREQUEST(\"GET\", \"/events\", 500)\n```\n\nOnly under `rip test`."
+    },
+    {
+      "name": "STREAMSTART",
+      "params": [
+        "[status]",
+        "[headers]"
+      ],
+      "returns": "NIL",
+      "doc": "Starts a streamed (chunked) response, so the handler can send a large or slow body piece by piece. Default status `200`, Content-Type `text/plain`.\n\n```basic\nSTREAMSTART(200, {\"Content-Type\": \"text/csv\"})\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "STREAMWRITE",
+      "params": [
+        "value"
+      ],
+      "returns": "NIL",
+      "doc": "Writes to the streamed response and flushes it: a STRING as-is, anything else as JSON.\n\n```basic\nSTREAMWRITE(\"id,total\\n\")\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "STREAMLINE",
+      "params": [
+        "value"
+      ],
+      "returns": "NIL",
+      "doc": "Writes `value` as one line of JSON (NDJSON) and flushes it, so a client can parse the response line by line.\n\n```basic\nFOR EACH row IN rows\n  STREAMLINE(row)\nNEXT\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "FETCHOPEN",
+      "params": [
+        "url",
+        "[options]"
+      ],
+      "returns": "MAP",
+      "doc": "Opens a streamed request to another API (same options and guards as `FETCH`, including the SSRF checks) and returns `{\"status\", \"headers\", \"handle\"}`. Read it with `FETCHNEXT`, and close it with `FETCHCLOSE`.\n\n```basic\nLET up = FETCHOPEN(\"https://api.example.com/events\")\n```\n\nStructured mode only."
+    },
+    {
+      "name": "FETCHNEXT",
+      "params": [
+        "handle"
+      ],
+      "returns": "ANY",
+      "doc": "The next item from a `FETCHOPEN` stream: an SSE event MAP `{\"event\", \"data\", \"id\"}`, a parsed NDJSON line, or a text line. Returns `NIL` at the end of the stream.\n\n```basic\nLET item = FETCHNEXT(up.handle)\nWHILE item <> NIL\n  STREAMLINE(item)\n  LET item = FETCHNEXT(up.handle)\nWEND\n```\n\nStructured mode only."
+    },
+    {
+      "name": "FETCHCLOSE",
+      "params": [
+        "handle"
+      ],
+      "returns": "NIL",
+      "doc": "Closes a `FETCHOPEN` stream early. Streams still open when the request ends are closed automatically, so calling it is optional.\n\n```basic\nFETCHCLOSE(up.handle)\n```\n\nStructured mode only."
+    },
+    {
+      "name": "WSACCEPT",
+      "params": [
+        "[options]"
+      ],
+      "returns": "STRING",
+      "doc": "Upgrades the request to a WebSocket and returns its connection id. Browsers from another origin are refused with `403 ORIGIN NOT ALLOWED` unless the `origins` option allows them. The `protocols` option lists the subprotocols to accept.\n\n```basic\nLET id = WSACCEPT()\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "WSRECEIVE",
+      "params": [],
+      "returns": "ANY",
+      "doc": "Waits for the next text message and returns it as a STRING, or `NIL` once the connection has closed. Use it as the condition of the receive loop.\n\n```basic\nLET msg = WSRECEIVE()\nWHILE msg <> NIL\n  WSSEND(msg)\n  LET msg = WSRECEIVE()\nWEND\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "WSSEND",
+      "params": [
+        "value",
+        "[connId]"
+      ],
+      "returns": "BOOLEAN",
+      "doc": "Sends one text message (a STRING as-is, anything else as JSON) to the current connection, or to the connection `connId` from anywhere, such as an `EVERY` job. Returns `TRUE` when the message was queued, or `FALSE` if the connection is unknown or closed.\n\n```basic\nLET ok = WSSEND({\"hello\": \"world\"})\n```\n\nStructured mode only."
+    },
+    {
+      "name": "WSCLOSE",
+      "params": [
+        "[code]",
+        "[reason]"
+      ],
+      "returns": "NIL",
+      "doc": "Closes the current WebSocket with a close `code` (default `1000`) and an optional `reason`.\n\n```basic\nWSCLOSE(1008, \"policy violation\")\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "WSID",
+      "params": [],
+      "returns": "STRING",
+      "doc": "The current WebSocket connection's id, the value to pass to `WSSEND` as `connId` or to keep in a map of connections.\n\n```basic\nLET me = WSID()\n```\n\nOnly inside a ROUTE handler. Structured mode only."
+    },
+    {
+      "name": "WSCONNECT",
+      "params": [
+        "path",
+        "[headers]"
+      ],
+      "returns": "STRING",
+      "doc": "Opens a WebSocket to a route of the program under test and returns a client id. Pass the id to the other `WSCLIENT*` built-ins.\n\n```basic\nLET c = WSCONNECT(\"/ws\")\n```\n\nOnly under `rip test`."
+    },
+    {
+      "name": "WSCLIENTSEND",
+      "params": [
+        "client",
+        "value"
+      ],
+      "returns": "NIL",
+      "doc": "Sends a message from a `WSCONNECT` client. A STRING goes as-is, anything else as JSON.\n\n```basic\nWSCLIENTSEND(c, \"ping\")\n```\n\nOnly under `rip test`."
+    },
+    {
+      "name": "WSCLIENTRECEIVE",
+      "params": [
+        "client",
+        "[ms]"
+      ],
+      "returns": "ANY",
+      "doc": "The next message a `WSCONNECT` client received, or `NIL` on close or after `ms` milliseconds (default 2000).\n\n```basic\nEXPECT WSCLIENTRECEIVE(c) = \"ping\"\n```\n\nOnly under `rip test`."
+    },
+    {
+      "name": "WSCLIENTCLOSE",
+      "params": [
+        "client"
+      ],
+      "returns": "NIL",
+      "doc": "Closes a `WSCONNECT` client.\n\n```basic\nWSCLIENTCLOSE(c)\n```\n\nOnly under `rip test`."
     }
   ],
   "keywords": [

@@ -215,4 +215,47 @@ FUNCTION CreateUser(req)
 END FUNCTION
 `,
   },
+
+  // ── Live Ticker (SSE) ────────────────────────────────────────────────────
+  {
+    name: "Live Ticker (SSE)",
+    code: `' Open the LIVE STREAM panel below, pick SSE, and press CONNECT.
+' One event per second. The playground closes streams after 60 seconds.
+ROUTE GET "/ticker" CALL Ticker
+SERVE
+
+FUNCTION Ticker(req)
+  SSESTART({"retry": 2000})
+  DIM n AS INTEGER = 0
+  WHILE CONNECTED() AND n < 30
+    n = n + 1
+    SSESEND({"tick": n, "at": NOW()}, "tick", STR(n))
+    SLEEP(1000)
+  WEND
+  SSESEND("THE TICKER RESTS IN PEACE", "bye")
+END FUNCTION
+`,
+  },
+
+  // ── Chat Room (WebSocket) ────────────────────────────────────────────────
+  {
+    name: "Chat Room (WebSocket)",
+    code: `' Open the LIVE STREAM panel below, pick WEBSOCKET, and press CONNECT.
+' Connect twice (two browser tabs) to talk to yourself.
+ROUTE GET "/chat" CALL Chat
+SERVE
+
+FUNCTION Chat(req)
+  DIM id AS STRING = WSACCEPT()
+  SUBSCRIBE("room")
+  PUBLISH("room", {"from": "system", "text": "A GHOST JOINED: " & id})
+  LET msg = WSRECEIVE()
+  WHILE msg <> NIL
+    PUBLISH("room", {"from": id, "text": msg})
+    msg = WSRECEIVE()
+  WEND
+  PUBLISH("room", {"from": "system", "text": "A GHOST LEFT: " & id})
+END FUNCTION
+`,
+  },
 ];

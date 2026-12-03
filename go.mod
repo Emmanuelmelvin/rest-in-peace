@@ -5,6 +5,7 @@ go 1.26.0
 require github.com/shopspring/decimal v1.4.0
 
 require (
+	github.com/coder/websocket v1.8.15
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/jackc/pgx/v5 v5.13.0
 	golang.org/x/tools v0.53.0
