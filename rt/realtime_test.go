@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // The stream state machine (realtime.go, task 9.0). The per-kind built-ins
@@ -92,8 +93,9 @@ func TestRespondBeforeStream(t *testing.T) {
 }
 
 // RESPOND after the start is an ?HTTP ERROR (Requirement 21.3): logged, and the
-// stream ends as after any error. An SSE stream is used here because a
-// streamed response would be aborted (TestErrorAfterChunkedStreamAborts).
+// stream ends as after any error, so an SSE stream gets an error event. An SSE
+// stream is used here because a streamed response would be aborted
+// (TestErrorAfterChunkedStreamAborts).
 func TestRespondAfterStream(t *testing.T) {
 	logs := captureLog(t)
 	w := serveOnce(t, httptest.NewRequest("GET", "/s", nil), func(c *Ctx, req Value) Value {
@@ -102,8 +104,8 @@ func TestRespondAfterStream(t *testing.T) {
 		RespondNow(c, 400, MapOf("error", "TOO LATE"))
 		return nil
 	})
-	if w.Code != 200 || w.Body.String() != "x" {
-		t.Errorf("got %d %q: RESPOND after the start must not change the response", w.Code, w.Body.String())
+	if body := w.Body.String(); w.Code != 200 || !strings.HasPrefix(body, "x") || strings.Contains(body, "TOO LATE") {
+		t.Errorf("got %d %q: RESPOND after the start must not change the response", w.Code, body)
 	}
 	if !strings.Contains(logs.String(), "RESPOND after the response started streaming") {
 		t.Errorf("no ?HTTP ERROR logged; log:\n%s", logs.String())
@@ -298,7 +300,10 @@ func TestRealtimeStubs(t *testing.T) {
 	}
 	for _, s := range stubs {
 		t.Run(s.name, func(t *testing.T) {
-			serveOnce(t, httptest.NewRequest("GET", "/s", nil), func(c *Ctx, req Value) Value {
+			// A built SSEHOLD or WSRECEIVE waits for the client to go away.
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			serveOnce(t, httptest.NewRequest("GET", "/s", nil).WithContext(ctx), func(c *Ctx, req Value) Value {
 				defer func() {
 					r := recover()
 					if r == nil {
