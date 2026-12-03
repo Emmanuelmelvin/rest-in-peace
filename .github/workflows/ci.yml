@@ -51,6 +51,9 @@ jobs:
           - { pkg: ./internal/compiler/lexer, target: FuzzLex }
           - { pkg: ./internal/compiler/parser, target: FuzzParse }
           - { pkg: ./internal/compiler, target: FuzzCompile }
+          - { pkg: ./rt, target: FuzzSSEEncode }
+          - { pkg: ./rt, target: FuzzSSEParse }
+          - { pkg: ./rt, target: FuzzNDJSONLine }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
