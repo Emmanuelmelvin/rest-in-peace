@@ -22,6 +22,7 @@ Every example on this page passes `rip check`, except the ones marked as coming 
 12. [Testing](#12-testing)
 13. [CLI](#13-cli)
 14. [Diagnostics and warnings](#14-diagnostics-and-warnings)
+15. [Streaming & realtime](#15-streaming--realtime)
 
 ---
 
@@ -1129,3 +1130,136 @@ And at runtime:
 | `?SHARED STATE WARNING` | a handler changes a module-level variable not declared `SHARED` (coming in this release) |
 
 Generated Go carries `//line` directives, so every runtime error, including a Go panic deep inside a library call, is reported at the BASIC line that caused it.
+
+---
+
+## 15. Streaming & realtime
+
+Server-Sent Events (SSE), streamed HTTP responses, outbound streams and WebSockets add **built-in functions only**. They add no keywords and no grammar. A stream is an ordinary `ROUTE … CALL Fn` handler that calls them. The guide and recipes are in [realtime.md](realtime.md).
+
+All of them are compile errors in classic mode (`?SYNTAX ERROR … only works in structured mode`), because classic handlers run one at a time and a long-lived stream would block the program. The per-request ones raise `?HTTP ERROR` with a hint when called outside a `ROUTE` handler (top-level code, `EVERY`, `SPAWN`), as `RESPOND` does.
+
+### Server-Sent Events
+
+| Built-in | Does |
+|---|---|
+| `SSESTART([options])` | starts the stream explicitly. `options`: `"retry"` (milliseconds, sent as `retry:`) and `"headers"` (a MAP of extra response headers) |
+| `SSESEND(data [, event [, id]])` | sends one event, and starts the stream on the first call. A STRING `data` is sent as-is, anything else as JSON. The event is flushed before the call returns |
+| `SSEHOLD()` | keeps the stream open and forwards subscribed topics. Returns when the client disconnects or the server shuts down |
+| `CONNECTED()` | `TRUE` while the client is still connected. Also works for streamed responses and WebSockets |
+
+- Starting the stream writes `200`, `Content-Type: text/event-stream`, `Cache-Control: no-cache` and `X-Accel-Buffering: no`, plus headers that middleware set (for example `CORS`).
+- `data` with line breaks is sent as one `data:` line per line, so a value can't end the event early or start a new one. An `event` or `id` containing CR or LF raises `?TYPE MISMATCH ERROR`.
+- An idle stream gets a `: ping` comment every 15 seconds.
+- The client's `Last-Event-ID` header is `req.headers["last-event-id"]`.
+- The handler returning (`RETURN`, `END` or its last line) ends the stream. A value returned after the stream started is ignored.
+- `WHILE CONNECTED() … WEND` ends within one second of the client leaving.
+
+```basic
+ROUTE GET "/ticks" CALL Ticks
+SERVE
+
+FUNCTION Ticks(req)
+  DIM n AS INTEGER = 0
+  WHILE CONNECTED() AND n < 10
+    SSESEND({"tick": n}, "tick", STR(n))
+    n = n + 1
+    SLEEP(1000)
+  WEND
+END FUNCTION
+```
+
+### Streamed responses
+
+| Built-in | Does |
+|---|---|
+| `STREAMSTART([status [, headers]])` | starts a streamed response (default `200`, `Content-Type: text/plain; charset=utf-8`), using chunked encoding on HTTP/1.1 or data frames on HTTP/2 |
+| `STREAMWRITE(value)` | writes a STRING as-is, anything else as JSON, and flushes. Starts a stream with the defaults if none started |
+| `STREAMLINE(value)` | writes `value` as one line of JSON plus `\n` (NDJSON) and flushes. Starts the stream with `Content-Type: application/x-ndjson` if none started |
+
+An SSE built-in and a `STREAM…` built-in in one response raise `?HTTP ERROR` with a hint. An error after the response started ends it early.
+
+```basic
+ROUTE GET "/export" CALL Export
+SERVE
+
+FUNCTION Export(req)
+  FOR EACH row IN SQL("SELECT id, name FROM graves ORDER BY id")
+    STREAMLINE(row)
+  NEXT
+END FUNCTION
+```
+
+### Outbound streams
+
+| Built-in | Does |
+|---|---|
+| `FETCHOPEN(url [, options])` | sends a request like `FETCH` (same options, SSRF guard and redirect checks). Returns `{"status", "headers", "handle"}` once the headers arrive |
+| `FETCHNEXT(handle)` | returns the next item, or `NIL` at the end |
+| `FETCHCLOSE(handle)` | closes the stream early. Streams still open when the request ends are closed automatically |
+
+`FETCHNEXT` returns a `{"event", "data", "id"}` MAP for `text/event-stream`, the next line parsed as JSON for `application/x-ndjson` and `application/jsonl`, and the next line as a STRING otherwise. One item is capped at 1 MB; a longer one raises `?HTTP ERROR`.
+
+### WebSockets
+
+| Built-in | Does |
+|---|---|
+| `WSACCEPT([options])` | upgrades the request and returns the connection id (STRING). `options`: `"origins"` (ARRAY of origin patterns such as `"https://*.example.com"`) and `"protocols"` (ARRAY of subprotocols) |
+| `WSRECEIVE()` | blocks for the next text message and returns it as a STRING, or `NIL` once the connection closed |
+| `WSSEND(value [, connId])` | sends a STRING as-is, anything else as JSON, as one text message. With `connId` it may be called from any handler, `EVERY`, `SPAWN` or `PARALLEL`, and returns `TRUE` if queued or `FALSE` if the connection is unknown or closed |
+| `WSCLOSE([code [, reason]])` | closes the current connection (default `1000`) |
+| `WSID()` | the current connection's id |
+
+- A request that isn't an upgrade gets `426 {"error": "EXPECTED A WEBSOCKET UPGRADE"}` and the handler ends.
+- Middleware runs first, so `APIKEY`, `BEARERJWT` or a `RESPOND 401` before `WSACCEPT` work as on any route.
+- A browser request (one with an `Origin` header) is accepted only from the same host unless `"origins"` allows it. Otherwise it gets `403 {"error": "ORIGIN NOT ALLOWED"}`.
+- A message over 64 KB (`RIP_WS_MAX_MESSAGE_BYTES`) closes the connection with `1009`. A binary message closes it with `1003`.
+- The runtime pings every 30 seconds and closes a connection that doesn't answer within 30 seconds.
+- The handler returning closes with `1000`. An error after `WSACCEPT` is logged with the request id and closes with `1011`, without details.
+
+```basic
+ROUTE GET "/echo" CALL Echo
+SERVE
+
+FUNCTION Echo(req)
+  LET id = WSACCEPT()
+  LET msg = WSRECEIVE()
+  WHILE msg <> NIL
+    WSSEND({"echo": msg})
+    msg = WSRECEIVE()
+  WEND
+END FUNCTION
+```
+
+### Topics
+
+| Built-in | Does |
+|---|---|
+| `SUBSCRIBE(topic)` | subscribes the current SSE stream or WebSocket. On an SSE route it starts the stream if needed |
+| `UNSUBSCRIBE(topic)` | unsubscribes it |
+| `PUBLISH(topic, value [, event])` | delivers `value` to every subscriber and returns how many it reached. SSE subscribers get an event named `event` (default `"message"`); WebSocket subscribers get a text message |
+
+`PUBLISH` may be called from anywhere, including top-level code, `EVERY` and `SPAWN`. Each connection has a send queue of 256 messages. A subscriber whose queue is full is disconnected (WebSocket close `1008`) with a `WARN` log line, and never slows `PUBLISH` for anyone else. A connection unsubscribes from everything when it ends. Topics live in process memory, so they are shared by one process only.
+
+### Limits, errors and shutdown
+
+- At most `RIP_MAX_STREAMS` (default 1000) streams are open per process. A request over the limit gets `503 {"error": "TOO MANY OPEN STREAMS"}`. The request body cap still applies to the request that opens a stream.
+- `RESPOND` before a stream starts works as usual. `RESPOND` after it raises `?HTTP ERROR`, which is logged, and the stream is closed.
+- An error after an SSE stream started sends `event: error` with `{"error": "INTERNAL ERROR", "requestId": …}` and closes the stream.
+- `REQUESTLOG` logs a stream when it ends, with its final status and duration.
+- On SIGTERM the server stops accepting streams, ends every SSE stream and streamed response, and closes every WebSocket with `1001`. Handlers blocked in `SSEHOLD()` or `WSRECEIVE()` return.
+- In the playground a stream may stay open for 60 seconds instead of 5, and a program may have 5 streams open at once.
+
+### Testing streams
+
+These work only under `rip test`, and raise `?HTTP ERROR` elsewhere.
+
+| Built-in | Does |
+|---|---|
+| `REQUEST(…)` | on a streamed route, returns after the handler ends, with the full body |
+| `STREAMREQUEST(method, path, ms [, body [, headers]])` | like `REQUEST`, but disconnects after `ms` milliseconds and returns what was received |
+| `SSEEVENTS(text)` | parses an SSE body into an ARRAY of `{"event", "data", "id"}` MAPs |
+| `WSCONNECT(path [, headers])` | opens a WebSocket to the program under test and returns a client id |
+| `WSCLIENTSEND(client, value)` | sends a message |
+| `WSCLIENTRECEIVE(client [, ms])` | the next message, or `NIL` on close or timeout (default 2000 ms) |
+| `WSCLIENTCLOSE(client)` | closes the client |

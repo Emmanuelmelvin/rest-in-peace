@@ -57,6 +57,7 @@ Typed declarations compile to native Go types. Untyped values are dynamic.
 `LEN` `UPPER` `LOWER` `TRIM` `LEFT` `RIGHT` `MID` `STR` `VAL` `INT` `ABS` `ROUND` `DECIMAL` `NOW`
 `ENV` `ENVREQUIRE` `SQL` `SQLONE` `SQLEXEC` `FETCH` `REQUEST` `ERROR` `HTTPERROR` `NEW`
 `PARAM` `QUERY` `HEADER` `BODY` (classic mode) · middleware: `CORS` `RATELIMIT` `REQUESTLOG` `APIKEY` `BEARERJWT`
+Streaming & realtime (structured mode only, built-in functions with no new syntax): `SSESTART` `SSESEND` `SSEHOLD` `CONNECTED` `SUBSCRIBE` `UNSUBSCRIBE` `PUBLISH` `STREAMSTART` `STREAMWRITE` `STREAMLINE` `FETCHOPEN` `FETCHNEXT` `FETCHCLOSE` `WSACCEPT` `WSRECEIVE` `WSSEND` `WSCLOSE` `WSID` · `rip test` only: `SSEEVENTS` `STREAMREQUEST` `WSCONNECT` `WSCLIENTSEND` `WSCLIENTRECEIVE` `WSCLIENTCLOSE`
 
 ## Error message format
 `?<KIND> ERROR IN <file>:<line> — <hint>`

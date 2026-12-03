@@ -257,6 +257,27 @@ Inside a handler, `THROW HTTPERROR(404, "...")` becomes that response. Anything 
 508 {"error": "TRAPPED IN AN ETERNAL GOTO LOOP"}
 ```
 
+### 📡 Streaming and realtime, still just functions
+
+Server-Sent Events, streamed responses and WebSockets are built-in functions. There's no new syntax:
+
+```basic
+ROUTE GET "/events" CALL Events
+ROUTE POST "/notify" CALL Notify
+SERVE
+
+FUNCTION Events(req)
+  SUBSCRIBE("news")        ' starts the SSE stream
+  SSEHOLD()                ' forwards topic messages until the client leaves
+END FUNCTION
+
+FUNCTION Notify(req)
+  RETURN {"delivered": PUBLISH("news", req.body, "headline")}
+END FUNCTION
+```
+
+`SSESEND`, `STREAMLINE` (NDJSON exports), `FETCHOPEN` (read another API's stream) and `WSACCEPT`/`WSRECEIVE`/`WSSEND` cover the rest. WebSockets accept only same-origin browsers by default, `SSESEND` can't be tricked into sending a fake event, and `RIP_MAX_STREAMS` caps open streams. Topics live in one process's memory. See the [realtime guide](docs/realtime.md).
+
 ### 🔋 Batteries included
 
 No package hunt for everyday work:
