@@ -3,11 +3,13 @@ package rt
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -177,7 +179,9 @@ func TestStreamHEAD(t *testing.T) {
 	a := NewApp("main.bas")
 	a.Route("GET", "/s", func(c *Ctx, req Value) Value {
 		s := c.beginStream("TEST", streamChunked, 200, nil)
-		if err := s.Write([]byte("body")); err != nil {
+		// A HEAD response is complete once its headers are out, so the
+		// request may already be cancelled; any other error is a bug.
+		if err := s.Write([]byte("body")); err != nil && !errors.Is(err, context.Canceled) {
 			t.Errorf("Write on a HEAD request: %v", err)
 		}
 		return nil
@@ -191,6 +195,36 @@ func TestStreamHEAD(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != 200 {
 		t.Errorf("HEAD status %d", res.StatusCode)
+	}
+}
+
+// closeCounter counts close calls, for tests that need exactly one.
+type closeCounter struct{ n, code atomic.Int32 }
+
+func (f *closeCounter) deliver(string, Value, string) bool { return true }
+func (f *closeCounter) close(code int, _ string) {
+	f.n.Add(1)
+	f.code.Store(int32(code))
+}
+
+// A WebSocket's subscriber is attached after the handshake, so shutdown can
+// run first. Either way it is closed with 1001, exactly once.
+func TestStreamAttachAndShutdownInEitherOrder(t *testing.T) {
+	for _, shutdownFirst := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(context.Background())
+		s := &stream{ctx: ctx, cancel: cancel}
+		sub := &closeCounter{}
+		if shutdownFirst {
+			s.shutdown()
+			s.attach(sub)
+		} else {
+			s.attach(sub)
+			s.shutdown()
+		}
+		s.shutdown()
+		if sub.n.Load() != 1 || sub.code.Load() != 1001 {
+			t.Errorf("shutdown first %v: closed %d times with %d, want once with 1001", shutdownFirst, sub.n.Load(), sub.code.Load())
+		}
 	}
 }
 

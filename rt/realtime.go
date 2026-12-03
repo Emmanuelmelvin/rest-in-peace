@@ -70,8 +70,11 @@ type stream struct {
 	msgs    atomic.Int64
 
 	// Sub is the subscriber that topics deliver to. sse.go and ws.go set it
-	// when they start their stream; it stays nil for streamed responses.
-	Sub subscriber
+	// with attach when they start their stream; it stays nil for streamed
+	// responses. subMu orders attach against shutdown.
+	Sub        subscriber
+	subMu      sync.Mutex
+	subClosing bool // shutdown ran; guarded by subMu
 	// State holds kind-specific state (for example the WebSocket
 	// connection). Only the file that owns the kind reads or writes it.
 	State any
@@ -176,10 +179,28 @@ func (s *stream) shutdown() {
 	if !s.closed.CompareAndSwap(false, true) {
 		return
 	}
-	if s.Sub != nil {
-		s.Sub.close(1001, "SERVER SHUTTING DOWN")
+	s.subMu.Lock()
+	sub := s.Sub
+	s.subClosing = true
+	s.subMu.Unlock()
+	if sub != nil {
+		sub.close(1001, "SERVER SHUTTING DOWN")
 	}
 	s.cancel()
+}
+
+// attach sets the stream's subscriber. A WebSocket's subscriber only exists
+// once the handshake is done, after the stream is registered, so shutdown
+// can run in between: then attach closes it with 1001 itself. Exactly one of
+// attach and shutdown closes it.
+func (s *stream) attach(sub subscriber) {
+	s.subMu.Lock()
+	s.Sub = sub
+	late := s.subClosing
+	s.subMu.Unlock()
+	if late {
+		sub.close(1001, "SERVER SHUTTING DOWN")
+	}
 }
 
 // requireHandler raises ?HTTP ERROR unless c is answering a ROUTE request
