@@ -77,7 +77,7 @@ func (c *Ctx) startSSE(name string, headers *Map, retry int64) *stream {
 	st := &sseState{s: s, queue: make(chan []byte, sseQueueSize), stop: make(chan struct{})}
 	st.lastWrite.Store(time.Now().UnixNano())
 	s.State = st
-	s.Sub = st
+	s.attach(st)
 	if retry >= 0 {
 		_ = st.write([]byte("retry: " + strconv.FormatInt(retry, 10) + "\n\n"))
 	}
