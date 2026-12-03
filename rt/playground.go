@@ -121,3 +121,17 @@ func blockedIP(ip netip.Addr) bool {
 	}
 	return false
 }
+
+// playgroundStreamDeadline switches a request's Guard deadline from the
+// 5 s request limit to the 60 s stream limit once its stream starts
+// (Requirement 21.6). beginStream calls it; it does nothing outside the
+// playground.
+func playgroundStreamDeadline(c *Ctx) {
+	// TODO(task 9.4)
+}
+
+// playgroundStreamLimit is how many streams a playground program may have
+// open at once (5), or 0 outside the playground. acquireStreamSlot uses it.
+func playgroundStreamLimit() int {
+	return 0 // TODO(task 9.4)
+}
