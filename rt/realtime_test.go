@@ -228,19 +228,7 @@ func TestStreamAttachAndShutdownInEitherOrder(t *testing.T) {
 	}
 }
 
-type fakeSub struct {
-	mu     sync.Mutex
-	code   int
-	reason string
-}
-
-func (f *fakeSub) deliver(string, Value, string) bool { return true }
-func (f *fakeSub) close(code int, reason string) {
-	f.mu.Lock()
-	f.code, f.reason = code, reason
-	f.mu.Unlock()
-}
-
+// TestStreamShutdown uses fakeSub from hub_test.go.
 func TestStreamShutdown(t *testing.T) {
 	sub := &fakeSub{}
 	var s *stream
@@ -254,8 +242,8 @@ func TestStreamShutdown(t *testing.T) {
 		}
 		panic(Errorf(KindUser, "an error after shutdown writes no error event"))
 	})
-	if sub.code != 1001 || sub.reason != "SERVER SHUTTING DOWN" {
-		t.Errorf("subscriber closed with %d %q, want 1001", sub.code, sub.reason)
+	if code, reason := sub.code.Load(), sub.reason.Load(); code != 1001 || reason != "SERVER SHUTTING DOWN" {
+		t.Errorf("subscriber closed with %d %v, want 1001", code, reason)
 	}
 }
 
