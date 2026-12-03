@@ -363,3 +363,14 @@ func TestSSECountsMessages(t *testing.T) {
 		t.Errorf("Messages() = %d, want 2", s.Messages())
 	}
 }
+
+// Requirement 18.2: "retry" may be a whole NUMBER as well as an INTEGER.
+func TestSSEStartRetryNumber(t *testing.T) {
+	w := sseGet(t, func(c *Ctx, req Value) Value {
+		SSEStart(c, MapOf("retry", float64(1500)))
+		return nil
+	})
+	if w.Body.String() != "retry: 1500\n\n" {
+		t.Errorf("body %q", w.Body.String())
+	}
+}
