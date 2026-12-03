@@ -4,6 +4,7 @@ import { StreamLanguage } from "@codemirror/language";
 import { ripBasic } from "./basic";
 import { samples } from "./samples";
 import { RequestTester, RouteHint, extractRouteHint } from "./RequestTester";
+import { StreamPanel } from "./StreamPanel";
 
 type RunResponse = {
   id?: string;
@@ -44,6 +45,7 @@ export function App() {
   const [url, setUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [hint, setHint] = useState<RouteHint>(() => extractRouteHint(samples[0].code));
+  const [code, setCode] = useState(samples[0].code);
   const [log, setLog] = useState<LogEntry[]>([{ key: "init", text: "READY." }]);
 
   const appendLog = useCallback((lines: { text: string; dim?: boolean; key?: string }[]) => {
@@ -91,6 +93,7 @@ export function App() {
     setSample(name);
     v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: s.code } });
     setHint(extractRouteHint(s.code));
+    setCode(s.code);
   }
 
   const subscribeLogs = useCallback(
@@ -133,6 +136,7 @@ export function App() {
     setUrl(null);
     setStatus(null);
     setHint(extractRouteHint(code));
+    setCode(code);
     appendLog([{ text: "RUN" }, { text: "COMPILING & DEPLOYING…", dim: true }]);
     try {
       const res = await fetch("/api/programs", {
@@ -238,6 +242,7 @@ export function App() {
       </main>
 
       <RequestTester baseUrl={url} hint={hint} disabled={status === "ENDED"} />
+      <StreamPanel baseUrl={url} code={code} disabled={status === "ENDED"} />
     </div>
   );
 }
