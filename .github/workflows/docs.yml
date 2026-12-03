@@ -1,7 +1,8 @@
 name: docs
 
 # Builds the site in docs/ with VitePress on every pull request that touches
-# it, and publishes it to GitHub Pages from main.
+# it, and publishes it to GitHub Pages from main. release.yml also starts it
+# (workflow_dispatch on main) after each release, for the version menu.
 on:
   push:
     branches: [main]

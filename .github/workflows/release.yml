@@ -8,7 +8,8 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: write # publish the release
+  actions: write  # start the docs rebuild
 
 jobs:
   release:
@@ -28,3 +29,9 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Rebuild the docs site so its version menu shows this release. It runs
+      # on main: Pages only accepts deployments from main, not from a tag.
+      - name: Rebuild the docs site
+        run: gh workflow run docs.yml --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
