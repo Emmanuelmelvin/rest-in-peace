@@ -90,3 +90,31 @@ oha -c 64 -z 10s http://127.0.0.1:8080/hello
 # or:
 wrk -t 4 -c 64 -d 10s http://127.0.0.1:8080/hello
 ```
+
+## Realtime benchmarks (task 11.9)
+
+The `bench/realtime` command measures the SSE, `PUBLISH` and WebSocket built-ins (Requirements 18, 20 and 21). It compiles `bench/realtime/realtime.bas` with `rip`, starts a fresh server per scenario with `RIP_MAX_STREAMS` raised above the connection count, and reads the server's RSS from `/proc/<pid>/status`. It needs Linux or macOS, and enough open files for 10,000 client sockets (`ulimit -n 30000`; the command raises the soft limit to the hard limit and warns if that is too low).
+
+| Scenario | What it measures |
+|---|---|
+| `sse` | Server RSS before and after 10,000 idle `GET /sse` streams, each subscribed to a topic and held in `SSEHOLD()`. |
+| `ws` | Server RSS before and after 10,000 idle WebSockets that have called `WSACCEPT()` and are blocked in `WSRECEIVE()`. |
+| `fanout` | Latency of one `PUBLISH` to 1,000 SSE subscribers, from just before the publishing `POST` to each subscriber reading the event. 20 publishes, so 20,000 samples. |
+| `echo` | WebSocket echo messages per second: 32 connections, each sending a 32-byte text message and waiting for the echo before sending the next. |
+
+**Results: not yet measured.** The branch was written in a sandbox that could not compile the repository (Go 1.26 and the module dependencies were unreachable), and the realtime built-ins were still stubs on this branch's base. Run the command below once tracks A, B and K have merged, and paste its output here.
+
+```sh
+cd bench
+go run ./realtime            # builds the server, runs all four scenarios, prints Markdown
+go run ./realtime -json      # the same numbers as JSON
+go run ./realtime -scenarios fanout,echo -subs 1000 -echo-d 10s
+```
+
+Flags worth knowing: `-gomaxprocs` (default 1, as in the HTTP benchmark above), `-sse` and `-ws` (connection counts), `-settle` (wait before reading RSS), and `-binary` (use a prebuilt server instead of building `realtime.bas`).
+
+Notes for reading the numbers:
+
+- The load generator runs on the same host as the server, so it competes for CPU at `GOMAXPROCS=1`. Fan-out latency includes the time the client needs to read 1,000 events.
+- RSS is the server's resident memory, so it includes kernel socket buffers only as far as Linux counts them to the process (it mostly doesn't). Per-connection cost is `(RSS after − RSS before) / connections opened`.
+- An "echoed message" is one completed round trip (one message in, one out).
