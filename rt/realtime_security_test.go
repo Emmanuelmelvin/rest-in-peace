@@ -736,7 +736,26 @@ func t115securityOpen(t *testing.T, ts *httptest.Server) *http.Response {
 	return res
 }
 
+// t115securityWaitNoStreams waits for streams left by earlier tests to
+// release their slots: the stream count is process-wide, and a handler
+// returns a little after its test has finished.
+func t115securityWaitNoStreams(t *testing.T) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		streamSlots.mu.Lock()
+		n := streamSlots.open
+		streamSlots.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d streams from earlier tests are still open", n)
+		}
+	}
+}
+
 func t115securityCapScenario(t *testing.T, cap int) {
+	t115securityWaitNoStreams(t)
 	ts := t115securityApp(t, t115securityHoldRoutes)
 	var open []*http.Response
 	for i := 0; i < cap; i++ {
