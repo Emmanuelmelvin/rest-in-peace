@@ -191,7 +191,7 @@ With `--guard`, codegen inserts `c.Guard()` at every loop back-edge and `GOTO`. 
 
 ### 4.13 Streaming & realtime (Requirements 18–21)
 
-**No grammar change.** Every feature is a built-in function. Codegen and check register them from their own files (`internal/compiler/codegen/realtime.go` and `internal/compiler/check/realtime.go`, both `init()`), the way `codegen/testing.go` registers `REQUEST`. The parser, `docs/grammar.md`, `token.go` and `ast.go` don't change.
+**No grammar change.** Every feature is a built-in function. Codegen registers them from its own file (`internal/compiler/codegen/realtime.go`, in `init()`), the way `codegen/testing.go` registers `REQUEST`. Their names are also in the `builtins` map literal in `check/check.go`, because the VS Code extension's tests read that literal, and `editors/vscode/src/reference.json` has a short entry for each (task 11.7 expands them). The parser, `docs/grammar.md`, `token.go` and `ast.go` don't change.
 
 | Built-in | rt function | Returns | Owner (task) |
 |---|---|---|---|

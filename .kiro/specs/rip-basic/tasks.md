@@ -187,7 +187,7 @@ Every task below is **[Kiro]** except 9.0, which edits frozen shared files (`go.
   - `rt/realtime.go` in full: the `stream` type, the `subscriber` interface, `c.beginStream`, `c.finishStream`, `c.requireHandler`, `Connected`; the new `Ctx` fields set in `serveRequest`; `serveRequest` handing streams to `finishStream`; `serveOn` calling `a.closeStreams()` before `srv.Shutdown`.
   - `rt/sseparse.go` in full: the SSE line parser (+ `_test.go`).
   - Stub files with the final signatures and `TODO(task X.Y)` bodies that panic `?INTERNAL ERROR — <NAME> is not built yet`: `rt/sse.go`, `rt/hub.go`, `rt/stream.go`, `rt/fetchstream.go`, `rt/ws.go`, `rt/ws_policy.go`, `rt/expect_stream.go`, `rt/expect_ws.go`, plus the `playgroundStreamDeadline`/`playgroundStreamLimit` stubs in `rt/playground.go`.
-  - `internal/compiler/codegen/realtime.go` and `internal/compiler/check/realtime.go` register all 24 built-ins (design §4.13 table) and reject them in classic mode. Add goldens `errors/realtime_classic_*`.
+  - `internal/compiler/codegen/realtime.go` and the `builtins` map in `internal/compiler/check/check.go` register all 24 built-ins, with short `reference.json` entries so `TestReferenceCoversBuiltins` passes (design §4.13 table) and reject them in classic mode. Add goldens `errors/realtime_classic_*`.
   - Done when: `go vet ./...` and every existing test pass, and a structured program that calls each built-in compiles and fails at runtime with the not-built-yet error.
   - _Requirements: 21.3, 21.4, 21.5_
 - [ ] 9.1 `P0` SSE writer · **[Kiro]**: `SSESTART`, `SSESEND`, `SSEHOLD`, 15 s `: ping` heartbeat, `sseWriteError`, the SSE subscriber (queue + writer goroutine)
