@@ -363,7 +363,8 @@ func WSAccept(c *Ctx, opts ...Value) string {
 	wsConns.Lock()
 	wsConns.m[w.id] = w
 	wsConns.Unlock()
-	s.State, s.Sub = w, w
+	s.State = w
+	s.attach(w) // after the handshake: if shutdown already ran, this closes it with 1001
 	s.OnEnd(func() {
 		w.closeWith(int(websocket.StatusNormalClosure), "", true)
 		<-w.done
